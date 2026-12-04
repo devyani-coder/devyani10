@@ -1,0 +1,114 @@
+# Cake Ordering Website
+
+Instructions for Claude Code when working in this project. Claude reads this file at the start of every session here.
+
+## Project overview
+A small website where customers can browse cakes and place orders.
+
+Keep it small and simple. Avoid adding features that weren't asked for.
+
+## Features (built)
+All limits and prices below come from `src/config.js`; change them there, not in page code.
+
+### 1. Menu (`/`)
+- Shows every cake with `available = 1`, in id order: name, description, photo at 4:3 (or 🎂 placeholder when `image_url` is null), "From ₹X" (6" price).
+- If the cake has a recipe, a folded "Short recipe" section shows it (one step per line).
+- Six starter cakes are seeded on first run: Classic Chocolate ₹850, Vanilla Berry ₹800, Red Velvet ₹950, Lemon Drizzle ₹750, Carrot & Walnut ₹900, Salted Caramel ₹990. Each has a photo in `public/images/` and a short recipe (both set in `STARTER_CAKES` in `src/config.js`).
+- Databases created before recipes existed get the `recipe` column once on startup, and the starter cakes (matched by name) get their photo and recipe at that moment only (`src/db.js`).
+- "Order this cake" opens `/order.html?cake=<id>` with that cake preselected.
+
+### 2. Order form (`/order.html`)
+| Field | Rule |
+|---|---|
+| Cake | Required; must exist and be available |
+| Size | Required; `6in` (serves 8, base price), `8in` (serves 12, +₹300), `10in` (serves 20, +₹600) |
+| Message on cake | Optional; max 40 characters after trimming |
+| Date needed | Required; real `YYYY-MM-DD` date, from today + 2 days to today + 90 days (shop's local date) |
+| Pickup / delivery | Required; `pickup` or `delivery` |
+| Delivery address | Required only for delivery, max 300 characters; ignored (saved empty) for pickup |
+| Name | Required; max 100 characters |
+| Email | Required; must look like `a@b.c`, max 200 characters |
+| Phone | Required; 7–20 characters of digits, spaces (incl. the no-break spaces U+00A0, U+2007, U+202F), `+ ( ) -`, with at least 7 digits |
+| Notes | Optional; max 500 characters (allergies, decorations) |
+
+- **Price** = cake base price + size extra + ₹100 if delivery. Calculated on the server; the live total in the browser is only a preview.
+- All text is trimmed. Every invalid field is reported at once, shown next to that field.
+- Payment is on pickup or delivery; there is no online payment.
+
+### 3. Confirmation (`/confirmation.html?ref=<uuid>`)
+- Shows cake, size, message, date, pickup/delivery (+ address), total and current status.
+- The page link is the customer's way to check their order later. It never shows email or phone.
+
+### 4. Owner's orders page (`/admin`)
+- HTTP Basic login: any username, password = `ADMIN_PASSWORD` from `.env`. If unset, `/admin` returns 503.
+- Table of orders sorted by date needed (soonest first): date, cake + size + message, name/email/phone, pickup/delivery + address, notes, total, status.
+- Filter: open orders (default; hides completed and cancelled), all orders, or new only.
+- Status can be changed per order: `new` → `confirmed` → `ready` → `completed`, or `cancelled`. New orders have a coloured left edge.
+- Links at the top switch between **Orders** (`/admin`) and **Cakes** (`/admin/cakes`).
+
+### 5. Manage cakes (`/admin/cakes`)
+- Same login as the orders page. Lists every cake, including hidden ones, with price, menu status and number of orders.
+- **Add a cake:** name (required, max 60, unique ignoring case), flavour (required, max 40), description (required, max 300), short recipe (optional, max 800, line breaks kept), 6" price in rupees (₹1 to ₹1,00,000; accepts `850`, `850.50`, `1,050`), "Show on the menu" checkbox. Rules live in `src/cakes.js`.
+- **Edit** fills the form with that cake; Save updates it. Price changes apply to new orders only; existing orders keep the total they were placed with. A name change also changes the name shown on that cake's past orders.
+- **Hide from menu / Show on menu:** hidden cakes disappear from the menu and can't be ordered; past orders are kept.
+- Cakes are never deleted, because orders point to them.
+- API: `GET /api/admin/cakes`, `POST /api/admin/cakes`, `PUT /api/admin/cakes/:id` (full cake as JSON).
+
+## Planned features (not built yet; confirm with the user before building)
+- **Photo upload for new cakes:** the starter cakes have photos; cakes added on `/admin/cakes` still show the 🎂 placeholder. Upload or choose a photo there and set `image_url`.
+- **Flavour choice per order:** pick a sponge flavour separate from the cake design, if the shop offers it.
+- **Eggless option:** checkbox on the order form, optional extra charge set in `config.js`; shown on confirmation and admin.
+- **Daily order limit:** block dates that already have N open orders (N in `config.js`); the form shows the date as full.
+- **Closed days:** list of dates/weekdays the shop is closed; those dates can't be chosen.
+- **Order emails:** email the owner on each new order and the customer on status change (needs an email provider; secrets in `.env`).
+- **Online payment:** e.g. Razorpay/UPI; order stays `new` until payment succeeds. Never handle card details ourselves.
+- **Delivery area check:** accept delivery only for listed PIN codes, with a clear message otherwise.
+
+## Tech stack
+- **Node.js 26** (ESM, `"type": "module"`) + **Express 5**
+- **SQLite** via Node's built-in `node:sqlite` (no extra DB package). Database file: `data/cakes.db` (git-ignored, created and seeded on first run)
+- Plain HTML/CSS/JS front end in `public/`, no build step or framework
+- Tests: Node's built-in `node:test` runner
+
+## Commands
+- Install: `npm install`
+- Run: `npm start` (or `npm run dev` to restart on file changes). Site: http://localhost:3000, orders page: http://localhost:3000/admin
+- Test: `npm test`
+- Settings live in `.env` (copy `.env.example`): `ADMIN_PASSWORD` (required for /admin), `PORT`, `DB_FILE`
+
+## Project structure
+- `server.js`: entry point; opens the DB and starts Express
+- `src/config.js`: shop settings: currency, sizes and prices, delivery fee, lead time, order statuses, starter cakes
+- `src/db.js`: schema and seeding (`openDb(file)`, use `':memory:'` in tests)
+- `src/orders.js`: order validation and pricing (pure functions)
+- `src/cakes.js`: cake validation for the owner's cakes page (pure function) and its limits
+- `src/app.js`: `createApp({ db, adminPassword, now })`, all routes
+- `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`; `images/` holds the cake photos
+- `views/admin.html`: owner's orders page, served only at `/admin` behind HTTP Basic auth
+- `views/admin-cakes.html`: owner's cakes page, served only at `/admin/cakes` behind the same login
+- `test/`: tests
+
+## API
+- `GET /api/menu`: cakes plus sizes, fees and date limits for the order form
+- `POST /api/orders`: place an order → `201 { ref }` or `400 { errors: { field: message } }`
+- `GET /api/orders/:ref`: customer's order by its random reference (UUID)
+- `GET /api/admin/orders`, `PATCH /api/admin/orders/:id { status }`: owner only
+
+## Conventions
+- Keep changes small and focused; match the style of surrounding code.
+- For any testing work (after implementing a feature or fixing a bug, or when asked to test), use the `test-writer-reviewer` agent. It follows the `test-cycle` skill: positive/negative/boundary/edge cases → run them → fix bugs → report in `docs/test-reports/`. Manual browser checks are listed in `TEST_CASES.md`.
+- Don't commit secrets (.env, API keys, credentials).
+- Currency is Indian rupees (INR, set in `src/config.js`). Money is stored as integer paise (₹1 = 100 paise); columns named `*_cents` mean "smallest currency unit". Prices display without decimals when whole (₹850). Prices are always calculated on the server; never trust a total sent by the browser.
+- Validate all order input on the server (`src/orders.js`); browser checks are only for convenience.
+- Insert user text with `textContent` (the `el()` helper in `public/js/common.js`), never `innerHTML`.
+- Customers look up orders only by the random `ref`, never by the numeric id.
+- Keep admin pages out of `public/` (they live in `views/`) so they can't be served without the login. Add each new admin page as an explicit route with `requireAdmin`.
+- Every admin change (POST/PUT/PATCH under `/api/admin`) must send JSON; other content types get 415. This stops other websites using the browser's saved login to submit forms. Don't add CORS headers to admin routes.
+- Every response sends `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` so no other site can frame the pages. Keep these. That includes 404s: the app has its own final 404 handler and `express.static` runs with `redirect: false`, because Express's built-in 404 and folder redirect replace the CSP header.
+- Cake names, flavours and descriptions (`src/cakes.js`): invisible characters are removed before trimming (U+00AD, U+034F, U+115F, U+1160, U+180E, U+200B, U+2060–U+2064, U+2800, U+3164, U+FEFF, U+FFA0). Direction marks (U+200E/F, U+202A–E, U+2066–9) and the joiners U+200C/U+200D are kept as typed (Arabic, Hebrew and Hindi need them) but ignored when checking for an empty value or a duplicate name (`withoutIgnorable`, also used by `foldName` in `src/app.js`).
+- Test report for the whole site: `docs/test-reports/2026-12-04-cake-shop.md`.
+
+## Notes
+- Node was installed with winget. Shells opened before the install may not have it on PATH; use `C:\Program Files\nodejs\node.exe` or restart the terminal.
+- No payments online: customers pay on pickup or delivery.
+- Cake photos live in `public/images/` (lowercase, hyphenated names such as `red-velvet.jpeg`). The originals the owner supplied are still in the project root. A cake added later gets a photo by adding the file there and setting `image_url` in the database.

@@ -1,0 +1,17 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Free plan = demo only: the site sleeps when idle, and the SQLite file in data/ is wiped on
+# every restart or deploy (orders and cake changes are lost; the starter cakes come back).
+services:
+  - type: web
+    name: cake-shop
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/menu
+    envVars:
+      # Password for /admin. Render makes a random one; see it under Environment in the dashboard.
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: DB_FILE
+        value: data/cakes.db

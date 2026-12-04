@@ -1,0 +1,95 @@
+# Manual test cases: Cake Shop
+
+Start the site with `npm start`, then open http://localhost:3000.
+Use made-up details (for example `test@example.com`) and mark each case Pass or Fail.
+Prices assume the starter settings in `src/config.js`.
+
+## Menu
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| M-01 | Menu loads | Open `/` | 6 cakes show with name, description, photo and "From ₹…" price | |
+| M-02 | Prices in rupees | Look at Classic Chocolate | Shows "From ₹850" (no decimals) | |
+| M-03 | Order button | Click "Order this cake" on Red Velvet | Order form opens with Red Velvet already selected | |
+| M-04 | Phone layout | Open `/` on a phone or a narrow window | Cards stack in one column, no sideways scrolling | |
+| M-05 | Cake photos | Open `/` and look at each card | Each of the 6 cakes shows its own photo (chocolate on Classic Chocolate, berries on Vanilla Berry, and so on), filling the 4:3 box without being stretched or squashed; no broken-image icons | |
+| M-06 | Photos load as you scroll | Open `/` in a narrow window, open the browser's Network tab, scroll down slowly | Lower photos load when they come into view (lazy loading); every photo request returns 200 | |
+| M-07 | Short recipe folded | Look at any card, then click "Short recipe" | Closed at first; opens to show "Ingredients: …" and steps 1 to 4, **each on its own line**; clicking again closes it | |
+| M-08 | Cake without photo or recipe | In `/admin/cakes` add a cake and leave "Short recipe" empty, then open `/` | New cake shows the 🎂 placeholder and no "Short recipe" link; the other cards are unchanged | |
+| M-09 | Recipe with HTML | In `/admin/cakes` set a recipe to `<b>Bake</b> <script>alert(1)</script>`, then open `/` and open its recipe | The text shows literally (no bold, no pop-up) | |
+
+## Order form
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| O-01 | Happy path, pickup | Choose a cake and 6", a date 3 days ahead, Pickup, fill name, email, phone → Place order | Goes to the confirmation page showing the order | |
+| O-02 | Happy path, delivery | Same as O-01 but choose Delivery and enter an address | Order placed; confirmation shows "Delivery on" and the address | |
+| O-03 | Live total | Classic Chocolate, 10", Delivery | Summary shows ₹850 + ₹600 + ₹100 = **₹1,550** | |
+| O-04 | Size prices | Switch between 6", 8", 10" | Total changes by +₹0, +₹300, +₹600 | |
+| O-05 | Address appears only for delivery | Switch Pickup ↔ Delivery | Address box shows only for Delivery | |
+| O-06 | Empty form | Clear name, email, phone → Place order | "Please check the highlighted fields" and a message under each empty field | |
+| O-07 | Date too soon | Pick today or tomorrow (type it if the picker blocks it) | Error: "We need at least 2 days' notice. The earliest date is …" | |
+| O-08 | Earliest allowed date | Pick exactly today + 2 days | Order is accepted | |
+| O-09 | Date too far | Pick a date more than 90 days ahead | Error: "Orders can be placed up to 90 days ahead." | |
+| O-10 | Delivery without address | Choose Delivery, leave address empty | Error: "Please enter a delivery address." | |
+| O-11 | Bad email | Enter `abc` as email | Error: "Please enter a valid email address." | |
+| O-12 | Bad phone | Enter `12ab` or fewer than 7 digits | Error: "Please enter a valid phone number." | |
+| O-13 | Phone formats | Enter `+91 98765-43210` | Accepted | |
+| O-14 | Cake message limit | Type more than 40 characters in the message | Box stops at 40 characters | |
+| O-15 | Optional fields | Leave message and notes empty | Order is accepted | |
+| O-16 | Double click | Click Place order twice quickly | Only one order is created (button shows "Placing order…") | |
+| O-17 | Hidden cake | Hide a cake in `/admin/cakes`, then open `/order.html?cake=<its id>` | That cake isn't in the list; ordering it is not possible | |
+
+## Confirmation page
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| C-01 | Order details | Place an order | Shows name, cake, size, message, date, total and status "New" | |
+| C-02 | Bookmark works | Copy the confirmation link, open it in a new tab | Same order shows | |
+| C-03 | No private data | Look at the confirmation page | Email and phone are **not** shown | |
+| C-04 | Wrong link | Change a few letters of `ref=` in the address bar | "Sorry, we couldn't find that order." | |
+| C-05 | Status updates | Change the order to "Ready" in `/admin`, refresh confirmation | Status shows "Ready" | |
+
+## Owner's orders page (`/admin`)
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| A-01 | Login required | Open `/admin` in a private window | Browser asks for a username and password | |
+| A-02 | Wrong password | Enter any username and a wrong password | Access refused ("Login required.") | |
+| A-03 | Right password | Any username + password from `.env` | Orders table shows | |
+| A-04 | Order list | Place 2 orders with different dates | Both show, soonest date first, with contact details | |
+| A-05 | Change status | Change an order to Confirmed | Saves; still Confirmed after refresh | |
+| A-06 | Filters | Mark one order Completed; switch filter Open / All / New only | Completed order hidden under "Open", shown under "All" | |
+| A-07 | Special characters | Place an order with notes `<b>hi</b>` | Notes show the text `<b>hi</b>` literally, not bold | |
+| A-08 | Capital letters in URL | Open `/ADMIN` in a private window | Still asks for the login | |
+
+## Owner's cakes page (`/admin/cakes`)
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| K-01 | Page opens | Click "Cakes" at the top of `/admin` | List of all cakes, including hidden ones, with order counts | |
+| K-02 | Add a cake | Fill name, flavour, description, price `1,050`, keep "Show on the menu" ticked → Add cake | "Added …" message; cake appears in the list and on the menu at ₹1,050 | |
+| K-03 | Bad price | Enter `abc` as the price | Error: "Please enter a price in rupees, like 850 or 850.50." | |
+| K-04 | Price with paise | Enter `999.50` | Saved; menu shows ₹999.50 | |
+| K-05 | Duplicate name | Add a cake called `red velvet` | Error: "Another cake already has this name." | |
+| K-06 | Empty fields | Click Add cake with empty form | Errors under name, flavour, description, price | |
+| K-07 | Edit a cake | Click Edit, change the price → Save changes | "Saved …"; new price on the list and menu | |
+| K-08 | Old orders keep price | Order a cake, then change its price | Old order's total in `/admin` is unchanged; new orders use the new price | |
+| K-09 | Cancel edit | Click Edit, then Cancel | Form clears and goes back to "Add a cake" | |
+| K-10 | Hide a cake | Click "Hide from menu" | Shows "Hidden"; cake disappears from `/` | |
+| K-11 | Show again | Click "Show on menu" on a hidden cake | Cake comes back on `/` and can be ordered | |
+| K-12 | Hidden cake's old orders | Hide a cake that has orders | Its orders still show in `/admin` and on their confirmation pages | |
+| K-13 | Login required | Open `/admin/cakes` in a private window | Browser asks for the login | |
+| K-14 | Add a recipe | Fill a new cake and type a recipe on several lines → Add cake | "Added …"; on `/` the cake has "Short recipe" with the same lines | |
+| K-15 | Edit a recipe | Click Edit on Red Velvet | "Short recipe" box shows its recipe, one step per line, and the counter (e.g. 484/800); change a step → Save changes → the menu shows the new text | |
+| K-16 | Recipe limit | Paste more than 800 characters into "Short recipe" | Box stops at 800 and the counter shows 800/800 | |
+| K-17 | Remove a recipe | Edit a cake, clear "Short recipe" → Save changes | Saved; the cake on `/` has no "Short recipe" link | |
+| K-18 | Hide/show keeps the recipe and photo | Click "Hide from menu" then "Show on menu" on Classic Chocolate, then open `/` | The cake is back with its photo **and** its recipe (BUG-14) | |
+
+## General
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
+| G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (638 at the time of writing) | |

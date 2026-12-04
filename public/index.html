@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cake Shop – Menu</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner"><a class="logo" href="/">🎂 Cake <span>Shop</span></a></div>
+  </header>
+
+  <main>
+    <h1>Our cakes</h1>
+    <p class="lead">Freshly baked to order. Choose a cake to customise it and place your order.</p>
+    <p id="status">Loading menu…</p>
+    <div id="menu" class="menu-grid"></div>
+  </main>
+
+  <footer id="footer"></footer>
+
+  <script type="module">
+    import { getJson, moneyFormatter, el } from '/js/common.js';
+
+    const status = document.getElementById('status');
+    try {
+      const menu = await getJson('/api/menu');
+      const money = moneyFormatter(menu.currency, menu.locale);
+      document.getElementById('footer').textContent = `Orders need at least ${menu.minLeadDays} days' notice.`;
+      const grid = document.getElementById('menu');
+      for (const cake of menu.cakes) {
+        const photo = el('div', { class: 'cake-photo' });
+        if (cake.image_url) photo.append(el('img', { src: cake.image_url, alt: cake.name, loading: 'lazy' }));
+        else photo.textContent = '🎂';
+
+        // Short recipe, folded away until the customer opens it. One step per line.
+        const recipe = cake.recipe
+          ? el('details', { class: 'recipe' },
+              el('summary', { text: 'Short recipe' }),
+              el('p', { text: cake.recipe }))
+          : null;
+
+        grid.append(el('article', { class: 'cake-card' },
+          photo,
+          el('div', { class: 'cake-body' },
+            el('h2', { text: cake.name }),
+            el('p', { text: cake.description }),
+            recipe,
+            el('div', { class: 'price', text: `From ${money(cake.base_price_cents)}` }),
+            el('a', { class: 'button', href: `/order.html?cake=${cake.id}`, text: 'Order this cake' }),
+          ),
+        ));
+      }
+      status.remove();
+    } catch {
+      status.textContent = 'Sorry, the menu could not be loaded. Please refresh the page.';
+    }
+  </script>
+</body>
+</html>

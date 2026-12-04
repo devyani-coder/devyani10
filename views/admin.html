@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Cake Shop – Orders</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    main { max-width: 1200px; }
+    .admin-nav { display: flex; gap: 16px; }
+    .admin-nav a[aria-current] { font-weight: 700; color: var(--text); text-decoration: none; }
+    .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+    .toolbar select { width: auto; }
+    .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+    table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #faf1ec; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    td select { width: auto; padding: 5px 8px; }
+    .sub { color: var(--muted); font-size: 0.85rem; }
+    .status-new td:first-child { box-shadow: inset 4px 0 var(--accent); }
+    .status-cancelled { opacity: 0.55; }
+    .empty { padding: 24px; text-align: center; color: var(--muted); }
+    .saved { color: var(--ok); font-size: 0.8rem; margin-left: 6px; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner"><a class="logo" href="/">🎂 Cake <span>Shop</span></a><nav class="admin-nav"><a href="/admin" aria-current="page">Orders</a><a href="/admin/cakes">Cakes</a></nav></div>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <h1 style="margin:0">Orders</h1>
+      <label>Show
+        <select id="filter">
+          <option value="open">Open orders</option>
+          <option value="all">All orders</option>
+          <option value="new">New only</option>
+        </select>
+      </label>
+      <button class="button" id="refresh" type="button">Refresh</button>
+      <span id="count" class="sub"></span>
+    </div>
+    <p id="error" class="form-error hidden"></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date needed</th><th>Cake</th><th>Customer</th><th>Pickup / delivery</th>
+            <th>Notes</th><th>Total</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script type="module">
+    import { moneyFormatter, formatDate, el } from '/js/common.js';
+
+    let money = (c) => String(c);
+    let locale;
+    const rowsEl = document.getElementById('rows');
+    const filterEl = document.getElementById('filter');
+    const errorEl = document.getElementById('error');
+    let data = { orders: [], statuses: [], sizes: {} };
+
+    async function load() {
+      errorEl.classList.add('hidden');
+      try {
+        const res = await fetch('/api/admin/orders');
+        if (!res.ok) throw new Error(res.status);
+        data = await res.json();
+        money = moneyFormatter(data.currency, data.locale);
+        locale = data.locale;
+        render();
+      } catch {
+        errorEl.textContent = 'Could not load orders. Please refresh the page.';
+        errorEl.classList.remove('hidden');
+      }
+    }
+
+    function visible(o) {
+      const f = filterEl.value;
+      if (f === 'all') return true;
+      if (f === 'new') return o.status === 'new';
+      return o.status !== 'completed' && o.status !== 'cancelled';
+    }
+
+    function lines(...items) {
+      const wrap = el('div');
+      items.filter(Boolean).forEach(([text, cls], i) => {
+        if (i) wrap.append(el('br'));
+        wrap.append(cls ? el('span', { class: cls, text }) : text);
+      });
+      return wrap;
+    }
+
+    function statusSelect(order) {
+      const select = el('select', { 'aria-label': `Status for order ${order.id}` });
+      for (const s of data.statuses) {
+        const opt = el('option', { value: s, text: s[0].toUpperCase() + s.slice(1) });
+        if (s === order.status) opt.selected = true;
+        select.append(opt);
+      }
+      select.addEventListener('change', async () => {
+        select.disabled = true;
+        const res = await fetch(`/api/admin/orders/${order.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: select.value }),
+        }).catch(() => null); // network failure is handled like an error response
+        select.disabled = false;
+        if (!res?.ok) {
+          select.value = order.status;
+          alert('Could not update the status. Please try again.');
+          return;
+        }
+        order.status = select.value;
+        render();
+      });
+      return select;
+    }
+
+    function render() {
+      const shown = data.orders.filter(visible);
+      document.getElementById('count').textContent = `${shown.length} of ${data.orders.length} orders`;
+      if (!shown.length) {
+        rowsEl.replaceChildren(el('tr', {}, el('td', { colspan: 7, class: 'empty', text: 'No orders to show.' })));
+        return;
+      }
+      rowsEl.replaceChildren(...shown.map((o) => el('tr', { class: `status-${o.status}` },
+        el('td', {}, lines([formatDate(o.needed_on, locale)], [`Ordered ${o.created_at} UTC`, 'sub'])),
+        el('td', {}, lines(
+          [o.cake_name],
+          [data.sizes[o.size]?.label ?? o.size, 'sub'],
+          o.message && [`“${o.message}”`, 'sub'],
+        )),
+        el('td', {}, lines([o.customer_name], [o.email, 'sub'], [o.phone, 'sub'])),
+        el('td', {}, lines(
+          [o.fulfilment === 'delivery' ? 'Delivery' : 'Pickup'],
+          o.address && [o.address, 'sub'],
+        )),
+        el('td', {}, lines([o.notes || '—', 'sub'])),
+        el('td', { text: money(o.total_cents) }),
+        el('td', {}, statusSelect(o)),
+      )));
+    }
+
+    filterEl.addEventListener('change', render);
+    document.getElementById('refresh').addEventListener('click', load);
+    load();
+  </script>
+</body>
+</html>

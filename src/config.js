@@ -1,0 +1,108 @@
+// Shop settings. Prices are in paise (₹1 = 100 paise), the smallest unit of the currency.
+// Field names say "cents" because they mean "smallest currency unit".
+
+export const CURRENCY = 'INR';
+export const LOCALE = 'en-IN';
+
+export const SIZES = {
+  '6in': { label: '6" (serves 8)', extraCents: 0 },
+  '8in': { label: '8" (serves 12)', extraCents: 30000 }, // +₹300
+  '10in': { label: '10" (serves 20)', extraCents: 60000 }, // +₹600
+};
+
+export const DELIVERY_FEE_CENTS = 10000; // ₹100
+export const MIN_LEAD_DAYS = 2; // earliest date = today + this many days
+export const MAX_LEAD_DAYS = 90;
+export const MAX_MESSAGE_LENGTH = 40;
+
+export const ORDER_STATUSES = ['new', 'confirmed', 'ready', 'completed', 'cancelled'];
+
+// Seeded into the database the first time it is created.
+// imageUrl points into public/images/. recipe is a short home-style recipe shown on the menu;
+// one line per part, starting with "Ingredients:".
+export const STARTER_CAKES = [
+  {
+    name: 'Classic Chocolate',
+    description: 'Rich chocolate sponge layered with dark chocolate ganache.',
+    flavour: 'Chocolate',
+    basePriceCents: 85000, // ₹850
+    imageUrl: '/images/classic-chocolate.jpeg',
+    recipe: [
+      'Ingredients: 175 g flour, 200 g sugar, 50 g cocoa, 2 eggs, 120 ml milk, 100 ml oil, 1 tsp baking soda, 120 ml hot coffee. Ganache: 150 g dark chocolate, 150 ml cream.',
+      '1. Whisk the dry ingredients, then mix in the eggs, milk, oil and hot coffee.',
+      '2. Bake at 175°C for 30–35 minutes and let it cool.',
+      '3. Pour the hot cream over the chocolate and stir until smooth.',
+      '4. Layer and cover the sponge with ganache; top with chocolate shavings.',
+    ].join('\n'),
+  },
+  {
+    name: 'Vanilla Berry',
+    description: 'Light vanilla sponge with fresh berries and whipped cream.',
+    flavour: 'Vanilla',
+    basePriceCents: 80000, // ₹800
+    imageUrl: '/images/vanilla-berry.jpeg',
+    recipe: [
+      'Ingredients: 175 g butter, 175 g sugar, 3 eggs, 175 g flour, 2 tsp baking powder, 1 tsp vanilla, 300 ml whipping cream, 250 g mixed berries.',
+      '1. Cream the butter and sugar, beat in the eggs and vanilla, then fold in the flour and baking powder.',
+      '2. Bake at 180°C for 25 minutes and let it cool.',
+      '3. Whip the cream with a spoon of sugar.',
+      '4. Split the sponge, fill and top with cream and berries.',
+    ].join('\n'),
+  },
+  {
+    name: 'Red Velvet',
+    description: 'Soft red velvet layers with cream cheese frosting.',
+    flavour: 'Red velvet',
+    basePriceCents: 95000, // ₹950
+    imageUrl: '/images/red-velvet.jpeg',
+    recipe: [
+      'Ingredients: 250 g flour, 200 g sugar, 2 tbsp cocoa, 2 eggs, 240 ml buttermilk, 180 ml oil, 1 tsp baking soda, 1 tsp vinegar, red food colour. Frosting: 225 g cream cheese, 100 g butter, 250 g icing sugar.',
+      '1. Mix the eggs, buttermilk, oil and colour, then stir in the dry ingredients.',
+      '2. Add the baking soda mixed with vinegar; bake at 175°C for 30 minutes and cool.',
+      '3. Beat the cream cheese, butter and icing sugar until fluffy.',
+      '4. Layer and frost the sponge; finish with red crumbs.',
+    ].join('\n'),
+  },
+  {
+    name: 'Lemon Drizzle',
+    description: 'Zesty lemon sponge soaked in lemon syrup with a sugar glaze.',
+    flavour: 'Lemon',
+    basePriceCents: 75000, // ₹750
+    imageUrl: '/images/lemon-drizzle.jpeg',
+    recipe: [
+      'Ingredients: 175 g butter, 175 g sugar, 3 eggs, 175 g self-raising flour, zest of 2 lemons. Drizzle: juice of 2 lemons, 100 g sugar.',
+      '1. Cream the butter and sugar, beat in the eggs and zest, then fold in the flour.',
+      '2. Bake at 180°C for 40 minutes.',
+      '3. Mix the lemon juice and sugar and pour it over the warm cake.',
+      '4. Let it cool and finish with a thin lemon glaze.',
+    ].join('\n'),
+  },
+  {
+    name: 'Carrot & Walnut',
+    description: 'Spiced carrot cake with walnuts and cream cheese icing.',
+    flavour: 'Carrot',
+    basePriceCents: 90000, // ₹900
+    imageUrl: '/images/carrot-walnut.jpeg',
+    recipe: [
+      'Ingredients: 200 g flour, 200 g brown sugar, 3 eggs, 200 ml oil, 250 g grated carrot, 100 g chopped walnuts, 2 tsp cinnamon, 1 tsp baking soda. Icing: cream cheese, butter, icing sugar.',
+      '1. Whisk the eggs, sugar and oil, then fold in the flour, cinnamon and baking soda.',
+      '2. Stir in the carrot and walnuts.',
+      '3. Bake at 170°C for 40 minutes and let it cool.',
+      '4. Spread the cream cheese icing and top with walnuts.',
+    ].join('\n'),
+  },
+  {
+    name: 'Salted Caramel',
+    description: 'Caramel sponge with salted caramel buttercream.',
+    flavour: 'Caramel',
+    basePriceCents: 99000, // ₹990
+    imageUrl: '/images/salted-caramel.jpeg',
+    recipe: [
+      'Ingredients: 175 g butter, 175 g brown sugar, 3 eggs, 175 g flour, 2 tsp baking powder. Caramel: 200 g sugar, 100 ml cream, 60 g butter, 1 tsp sea salt.',
+      '1. Cream the butter and sugar, beat in the eggs, then fold in the flour and baking powder.',
+      '2. Bake at 180°C for 25–30 minutes and let it cool.',
+      '3. Melt the sugar to amber, then stir in the cream, butter and salt.',
+      '4. Layer with caramel buttercream and drizzle caramel on top.',
+    ].join('\n'),
+  },
+];

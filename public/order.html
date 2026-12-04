@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cake Shop – Place an order</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner"><a class="logo" href="/">🎂 Cake <span>Shop</span></a><a href="/">← Back to menu</a></div>
+  </header>
+
+  <main>
+    <h1>Place an order</h1>
+    <p class="lead">Fill in the details below. We'll contact you to confirm.</p>
+
+    <div class="order-layout">
+      <form id="order-form" class="panel" novalidate>
+        <p id="form-error" class="form-error hidden" role="alert"></p>
+
+        <fieldset>
+          <legend>Your cake</legend>
+          <div class="field" data-field="cakeId">
+            <label for="cakeId">Cake</label>
+            <select id="cakeId" name="cakeId" required></select>
+          </div>
+          <div class="field" data-field="size">
+            <span class="label">Size</span>
+            <div id="sizes" class="choices"></div>
+          </div>
+          <div class="field" data-field="message">
+            <label for="message">Message on the cake <span class="hint">(optional, <span id="msg-max"></span> characters max)</span></label>
+            <input type="text" id="message" name="message" placeholder="Happy Birthday Sam!">
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>When and where</legend>
+          <div class="field" data-field="neededOn">
+            <label for="neededOn">Date needed <span class="hint" id="date-hint"></span></label>
+            <input type="date" id="neededOn" name="neededOn" required>
+          </div>
+          <div class="field" data-field="fulfilment">
+            <span class="label">Pickup or delivery</span>
+            <div class="choices">
+              <label><input type="radio" name="fulfilment" value="pickup" checked> Pickup from shop</label>
+              <label><input type="radio" name="fulfilment" value="delivery"> Delivery <span class="hint" id="delivery-fee"></span></label>
+            </div>
+          </div>
+          <div class="field hidden" data-field="address" id="address-field">
+            <label for="address">Delivery address</label>
+            <textarea id="address" name="address" rows="3"></textarea>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Your details</legend>
+          <div class="field" data-field="customerName">
+            <label for="customerName">Name</label>
+            <input type="text" id="customerName" name="customerName" autocomplete="name" required>
+          </div>
+          <div class="field" data-field="email">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" autocomplete="email" required>
+          </div>
+          <div class="field" data-field="phone">
+            <label for="phone">Phone</label>
+            <input type="tel" id="phone" name="phone" autocomplete="tel" required>
+          </div>
+          <div class="field" data-field="notes">
+            <label for="notes">Anything else? <span class="hint">(allergies, decorations…)</span></label>
+            <textarea id="notes" name="notes" rows="3"></textarea>
+          </div>
+        </fieldset>
+
+        <button class="button" type="submit" id="submit">Place order</button>
+      </form>
+
+      <aside class="panel summary" aria-live="polite">
+        <h2>Order summary</h2>
+        <dl id="summary"></dl>
+        <div class="total"><span>Total</span><span id="total">–</span></div>
+        <p class="hint">Pay on pickup or delivery.</p>
+      </aside>
+    </div>
+  </main>
+
+  <script type="module" src="/js/order.js"></script>
+</body>
+</html>

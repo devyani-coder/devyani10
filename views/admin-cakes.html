@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Cake Shop – Manage cakes</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    main { max-width: 1200px; }
+    .admin-nav { display: flex; gap: 16px; }
+    .admin-nav a[aria-current] { font-weight: 700; color: var(--text); text-decoration: none; }
+    .cakes-layout { display: grid; grid-template-columns: 360px 1fr; gap: 24px; align-items: start; }
+    @media (max-width: 900px) { .cakes-layout { grid-template-columns: 1fr; } }
+    .panel h2 { margin-top: 0; font-size: 1.15rem; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .price-input { display: flex; align-items: center; gap: 6px; }
+    .price-input input { max-width: 160px; }
+    .button.secondary { background: transparent; color: var(--accent-dark); border: 1px solid var(--border); }
+    .button.small { padding: 5px 12px; font-size: 0.88rem; }
+    .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+    table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #faf1ec; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    tr.editing td { background: #fff6f8; }
+    .sub { color: var(--muted); font-size: 0.85rem; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+    .badge.on { background: #e3f3ea; color: var(--ok); }
+    .badge.off { background: #f1e6e3; color: var(--muted); }
+    tr.unavailable td:not(:last-child) { opacity: 0.6; }
+    .flash { color: var(--ok); margin: 0 0 12px; }
+    .counter { float: right; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner">
+      <a class="logo" href="/">🎂 Cake <span>Shop</span></a>
+      <nav class="admin-nav"><a href="/admin">Orders</a><a href="/admin/cakes" aria-current="page">Cakes</a></nav>
+    </div>
+  </header>
+
+  <main>
+    <h1>Cakes</h1>
+    <p class="lead">Add cakes, change prices, or hide a cake from the menu. Cakes can't be deleted because past orders point to them; mark them unavailable instead.</p>
+
+    <div class="cakes-layout">
+      <form id="cake-form" class="panel" novalidate>
+        <h2 id="form-title">Add a cake</h2>
+        <p id="flash" class="flash hidden" role="status"></p>
+        <p id="form-error" class="form-error hidden" role="alert"></p>
+
+        <div class="field" data-field="name">
+          <label for="name">Name <span class="hint counter" data-count="name"></span></label>
+          <input type="text" id="name" name="name" required>
+        </div>
+        <div class="field" data-field="flavour">
+          <label for="flavour">Flavour <span class="hint counter" data-count="flavour"></span></label>
+          <input type="text" id="flavour" name="flavour" placeholder="Chocolate" required>
+        </div>
+        <div class="field" data-field="description">
+          <label for="description">Description <span class="hint counter" data-count="description"></span></label>
+          <textarea id="description" name="description" rows="3" required></textarea>
+        </div>
+        <div class="field" data-field="recipe">
+          <label for="recipe">Short recipe <span class="hint">(optional, shown on the menu; one step per line)</span> <span class="hint counter" data-count="recipe"></span></label>
+          <textarea id="recipe" name="recipe" rows="5" placeholder="Ingredients: …&#10;1. …&#10;2. …"></textarea>
+        </div>
+        <div class="field" data-field="basePriceCents">
+          <label for="price">Price for 6" <span class="hint">(bigger sizes add their extra on top)</span></label>
+          <div class="price-input">₹ <input type="text" inputmode="decimal" id="price" name="price" placeholder="850" required></div>
+        </div>
+        <div class="field" data-field="available">
+          <label class="row"><input type="checkbox" id="available" name="available" checked> Show on the menu (available to order)</label>
+        </div>
+
+        <div class="row">
+          <button class="button" type="submit" id="save">Add cake</button>
+          <button class="button secondary hidden" type="button" id="cancel">Cancel</button>
+        </div>
+      </form>
+
+      <section>
+        <p id="list-error" class="form-error hidden"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Cake</th><th>Price (6")</th><th>Menu</th><th>Orders</th><th></th></tr></thead>
+            <tbody id="rows"><tr><td colspan="5" class="sub">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module">
+    import { moneyFormatter, el } from '/js/common.js';
+
+    const form = document.getElementById('cake-form');
+    const rowsEl = document.getElementById('rows');
+    const formError = document.getElementById('form-error');
+    const flash = document.getElementById('flash');
+    const saveBtn = document.getElementById('save');
+    const cancelBtn = document.getElementById('cancel');
+
+    let cakes = [];
+    let limits = {};
+    let money = (c) => String(c);
+    let editingId = null;
+
+    async function load() {
+      try {
+        const res = await fetch('/api/admin/cakes');
+        if (!res.ok) throw new Error(res.status);
+        const data = await res.json();
+        cakes = data.cakes;
+        limits = data.limits;
+        money = moneyFormatter(data.currency, data.locale);
+        form.name.maxLength = limits.nameMax;
+        form.flavour.maxLength = limits.flavourMax;
+        form.description.maxLength = limits.descriptionMax;
+        form.recipe.maxLength = limits.recipeMax;
+        updateCounters();
+        render();
+      } catch {
+        const err = document.getElementById('list-error');
+        err.textContent = 'Could not load cakes. Please refresh the page.';
+        err.classList.remove('hidden');
+      }
+    }
+
+    function render() {
+      rowsEl.replaceChildren(...cakes.map((c) => {
+        const toggle = el('button', {
+          class: 'button secondary small', type: 'button',
+          text: c.available ? 'Hide from menu' : 'Show on menu',
+        });
+        toggle.addEventListener('click', () => setAvailable(c, !c.available, toggle));
+        const edit = el('button', { class: 'button small', type: 'button', text: 'Edit' });
+        edit.addEventListener('click', () => startEdit(c));
+
+        return el('tr', { class: [c.available ? '' : 'unavailable', c.id === editingId ? 'editing' : ''].join(' ') },
+          el('td', {}, el('strong', { text: c.name }), el('br'), el('span', { class: 'sub', text: `${c.flavour} · ${c.description}` })),
+          el('td', { text: money(c.base_price_cents) }),
+          el('td', {}, el('span', { class: `badge ${c.available ? 'on' : 'off'}`, text: c.available ? 'On menu' : 'Hidden' })),
+          el('td', { text: String(c.order_count) }),
+          el('td', {}, el('div', { class: 'row' }, edit, toggle)),
+        );
+      }));
+    }
+
+    function payloadFrom(c) {
+      return {
+        name: c.name, description: c.description, flavour: c.flavour, recipe: c.recipe,
+        basePriceCents: c.base_price_cents, available: c.available,
+      };
+    }
+
+    async function setAvailable(cake, available, btn) {
+      btn.disabled = true;
+      const res = await send('PUT', `/api/admin/cakes/${cake.id}`, { ...payloadFrom(cake), available })
+        .catch(() => null); // network failure is handled like an error response
+      btn.disabled = false;
+      if (!res?.ok) return alert('Could not update the cake. Please try again.');
+      await load();
+    }
+
+    function send(method, url, body) {
+      return fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    }
+
+    /** "850" or "850.50" or "1,200" -> paise; NaN if not a valid amount. */
+    function rupeesToPaise(text) {
+      const clean = text.replace(/[,\s₹]/g, '');
+      if (!/^\d+(\.\d{1,2})?$/.test(clean)) return NaN;
+      return Math.round(Number(clean) * 100);
+    }
+
+    function startEdit(c) {
+      editingId = c.id;
+      form.name.value = c.name;
+      form.flavour.value = c.flavour;
+      form.description.value = c.description;
+      form.recipe.value = c.recipe;
+      form.price.value = c.base_price_cents % 100 ? (c.base_price_cents / 100).toFixed(2) : String(c.base_price_cents / 100);
+      form.available.checked = c.available;
+      document.getElementById('form-title').textContent = `Edit “${c.name}”`;
+      saveBtn.textContent = 'Save changes';
+      cancelBtn.classList.remove('hidden');
+      clearMessages();
+      updateCounters();
+      render();
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      form.name.focus();
+    }
+
+    function resetForm() {
+      editingId = null;
+      form.reset();
+      form.available.checked = true;
+      document.getElementById('form-title').textContent = 'Add a cake';
+      saveBtn.textContent = 'Add cake';
+      cancelBtn.classList.add('hidden');
+      updateCounters();
+      render();
+    }
+
+    function clearMessages() {
+      formError.classList.add('hidden');
+      flash.classList.add('hidden');
+      for (const f of form.querySelectorAll('.field')) {
+        f.classList.remove('has-error');
+        f.querySelector('.error-text')?.remove();
+      }
+    }
+
+    function showErrors(errors) {
+      for (const [name, msg] of Object.entries(errors)) {
+        const field = form.querySelector(`[data-field="${name}"]`);
+        if (!field) continue;
+        field.classList.add('has-error');
+        field.append(el('div', { class: 'error-text', text: msg }));
+      }
+      formError.textContent = 'Please check the highlighted fields.';
+      formError.classList.remove('hidden');
+    }
+
+    function updateCounters() {
+      for (const span of form.querySelectorAll('[data-count]')) {
+        const input = form[span.dataset.count];
+        span.textContent = input.maxLength > 0 ? `${input.value.length}/${input.maxLength}` : '';
+      }
+    }
+
+    form.addEventListener('input', updateCounters);
+    cancelBtn.addEventListener('click', () => { clearMessages(); resetForm(); });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearMessages();
+      const body = {
+        name: form.name.value,
+        flavour: form.flavour.value,
+        description: form.description.value,
+        recipe: form.recipe.value,
+        basePriceCents: rupeesToPaise(form.price.value),
+        available: form.available.checked,
+      };
+      // An unreadable price is sent as null so the server still reports every other invalid field.
+      const badPrice = Number.isNaN(body.basePriceCents);
+
+      saveBtn.disabled = true;
+      const wasEditing = editingId;
+      try {
+        const res = wasEditing
+          ? await send('PUT', `/api/admin/cakes/${wasEditing}`, body)
+          : await send('POST', '/api/admin/cakes', body);
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          resetForm();
+          flash.textContent = wasEditing ? `Saved “${body.name.trim()}”.` : `Added “${body.name.trim()}”.`;
+          flash.classList.remove('hidden');
+          await load();
+        } else if (data.errors) {
+          if (badPrice) data.errors.basePriceCents = 'Please enter a price in rupees, like 850 or 850.50.';
+          showErrors(data.errors);
+        } else {
+          throw new Error(data.error);
+        }
+      } catch {
+        formError.textContent = 'Something went wrong saving the cake. Please try again.';
+        formError.classList.remove('hidden');
+      }
+      saveBtn.disabled = false;
+    });
+
+    load();
+  </script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cake Shop – Order received</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner"><a class="logo" href="/">🎂 Cake <span>Shop</span></a></div>
+  </header>
+
+  <main>
+    <section class="panel confirm">
+      <div id="loading">Loading your order…</div>
+      <div id="content" class="hidden">
+        <div class="tick">✔</div>
+        <h1>Thank you, <span id="name"></span>!</h1>
+        <p class="lead">We've received your order and will contact you to confirm it.</p>
+        <dl id="details"></dl>
+        <p class="hint">Order reference: <span class="ref" id="ref"></span><br>Bookmark this page to check your order status.</p>
+        <a class="button" href="/">Back to menu</a>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { getJson, moneyFormatter, formatDate, el } from '/js/common.js';
+
+    const loading = document.getElementById('loading');
+    const ref = new URLSearchParams(location.search).get('ref');
+    try {
+      if (!ref) throw new Error('no ref');
+      const { order, sizes, currency, locale } = await getJson(`/api/orders/${encodeURIComponent(ref)}`);
+      const money = moneyFormatter(currency, locale);
+      const rows = [
+        ['Cake', order.cake_name],
+        ['Size', sizes[order.size]?.label ?? order.size],
+        ['Message', order.message || '—'],
+        [order.fulfilment === 'delivery' ? 'Delivery on' : 'Pickup on', formatDate(order.needed_on, locale)],
+        ...(order.fulfilment === 'delivery' ? [['Address', order.address]] : []),
+        ['Total', `${money(order.total_cents)} (pay on ${order.fulfilment})`],
+        ['Status', order.status[0].toUpperCase() + order.status.slice(1)],
+      ];
+      document.getElementById('name').textContent = order.customer_name;
+      document.getElementById('ref').textContent = order.ref;
+      document.getElementById('details').replaceChildren(
+        ...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]),
+      );
+      loading.remove();
+      document.getElementById('content').classList.remove('hidden');
+    } catch {
+      loading.textContent = "Sorry, we couldn't find that order.";
+    }
+  </script>
+</body>
+</html>
