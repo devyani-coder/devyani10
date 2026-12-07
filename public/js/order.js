@@ -1,4 +1,5 @@
 import { getJson, moneyFormatter, el } from '/js/common.js';
+import { account } from '/js/account.js';
 
 const form = document.getElementById('order-form');
 const formError = document.getElementById('form-error');
@@ -92,6 +93,15 @@ function showErrors(errors) {
   formError.classList.remove('hidden');
   (first ?? formError).scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
+
+// Logged-in repeat customer: fill in their name, and email and phone from their last order.
+// Not awaited, so the submit handler below is attached without waiting for this request.
+account.then((customer) => {
+  if (!customer) return;
+  for (const [field, value] of [['customerName', customer.name], ['email', customer.email], ['phone', customer.phone]]) {
+    if (value && !form[field].value) form[field].value = value;
+  }
+});
 
 form.addEventListener('input', updateSummary);
 form.addEventListener('change', updateSummary);

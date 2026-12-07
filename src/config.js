@@ -106,3 +106,8 @@ export const STARTER_CAKES = [
     ].join('\n'),
   },
 ];
+
+// Customer accounts (login for repeat customers). Rules live in src/customers.js.
+export const LOGIN_DAYS = 30; // how long a customer stays logged in
+export const MAX_LOGIN_ATTEMPTS = 5; // wrong passwords in a row before a username is locked…
+export const LOCKOUT_MINUTES = 15; // …for this long

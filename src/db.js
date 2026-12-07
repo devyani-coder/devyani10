@@ -32,10 +32,27 @@ const SCHEMA = `
     notes          TEXT    NOT NULL DEFAULT '',
     total_cents    INTEGER NOT NULL,
     status         TEXT    NOT NULL DEFAULT 'new',
-    created_at     TEXT    NOT NULL DEFAULT (datetime('now'))
+    created_at     TEXT    NOT NULL DEFAULT (datetime('now')),
+    customer_id    INTEGER REFERENCES customers(id)
   );
 
   CREATE INDEX IF NOT EXISTS orders_needed_on ON orders(needed_on);
+
+  -- Repeat customers who made an account. username is stored lowercase.
+  CREATE TABLE IF NOT EXISTS customers (
+    id             INTEGER PRIMARY KEY,
+    username       TEXT    NOT NULL UNIQUE,
+    password_hash  TEXT    NOT NULL,
+    name           TEXT    NOT NULL,
+    created_at     TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- Logged-in browsers. Only a SHA-256 of the cookie token is stored.
+  CREATE TABLE IF NOT EXISTS customer_sessions (
+    token_hash     TEXT    PRIMARY KEY,
+    customer_id    INTEGER NOT NULL REFERENCES customers(id),
+    expires_at     TEXT    NOT NULL
+  );
 `;
 
 /** Opens (and if needed creates + seeds) the database. Pass ':memory:' for tests. */
@@ -62,6 +79,12 @@ export function openDb(file) {
       db.close();
       throw err;
     }
+  }
+
+  // Databases made before customer accounts existed: link orders to customers.
+  const orderColumns = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
+  if (!orderColumns.includes('customer_id')) {
+    db.exec('ALTER TABLE orders ADD COLUMN customer_id INTEGER REFERENCES customers(id)');
   }
 
   const { n } = db.prepare('SELECT COUNT(*) AS n FROM cakes').get();

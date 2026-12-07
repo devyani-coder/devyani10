@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cake Shop – Log in</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner"><a class="logo" href="/">🎂 Cake <span>Shop</span></a><a href="/track.html">Track my order</a></div>
+  </header>
+
+  <main>
+    <section class="login">
+      <div id="logged-in" class="panel hidden">
+        <h1>You're logged in</h1>
+        <p class="lead">Welcome back, <strong id="who"></strong>.</p>
+        <a class="button" href="/">Order a cake</a>
+      </div>
+
+      <div id="forms">
+        <form id="login-form" class="panel" novalidate>
+          <h1>Log in</h1>
+          <p class="lead">Ordered with us before? Log in and we'll fill in your details.</p>
+          <p class="form-error hidden" data-form-error role="alert"></p>
+          <div class="field" data-field="username">
+            <label for="login-username">Username</label>
+            <input type="text" id="login-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          </div>
+          <div class="field" data-field="password">
+            <label for="login-password">Password</label>
+            <input type="password" id="login-password" name="password" autocomplete="current-password" required>
+          </div>
+          <button class="button" type="submit">Log in</button>
+        </form>
+
+        <form id="register-form" class="panel" novalidate>
+          <h2>New here? Create an account</h2>
+          <p class="hint">You can also order without an account.</p>
+          <p class="form-error hidden" data-form-error role="alert"></p>
+          <div class="field" data-field="name">
+            <label for="reg-name">Your name</label>
+            <input type="text" id="reg-name" name="name" autocomplete="name" required>
+          </div>
+          <div class="field" data-field="username">
+            <label for="reg-username">Username <span class="hint" id="username-hint"></span></label>
+            <input type="text" id="reg-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          </div>
+          <div class="field" data-field="password">
+            <label for="reg-password">Password <span class="hint" id="password-hint"></span></label>
+            <input type="password" id="reg-password" name="password" autocomplete="new-password" required>
+          </div>
+          <button class="button" type="submit">Create account</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/js/login.js"></script>
+</body>
+</html>

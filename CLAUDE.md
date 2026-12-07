@@ -45,6 +45,15 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - Shows a status headline and explanation (ready wording differs for pickup/delivery), progress steps Received → Confirmed → Ready → Completed (hidden when cancelled), and cake, size, message, date, total, reference. No name, address, email or phone.
 - `/track.html?ref=<uuid>` looks the order up on load; after a lookup the URL is set to that form so it can be bookmarked.
 
+### 3b. Customer login (`/login.html`)
+- A "Log in" button in the header of the menu, order, confirmation and track pages opens `/login.html?next=<this page>`. Logged in, the header shows "Hi, <name>" and a "Log out" button.
+- Logging in is optional; guests order exactly as before.
+- **Create account:** name (required, max 100), username (3–30 characters, letters, numbers, `. _ -`, starts with a letter or number, saved lowercase, unique), password (8–100 characters, at least one letter and one number, not the same as the username). Rules live in `src/customers.js`.
+- **Log in:** wrong username or password both say "Username or password is incorrect." After 5 wrong passwords in a row a username is locked for 15 minutes (`MAX_LOGIN_ATTEMPTS`, `LOCKOUT_MINUTES` in `src/config.js`; counted in memory, so a restart clears it).
+- Passwords are stored only as a salted scrypt hash. The login is an HttpOnly, SameSite=Lax cookie (`cake_session`, Secure on https) lasting 30 days (`LOGIN_DAYS`); the database stores only a SHA-256 of it (`customer_sessions`).
+- After login, the browser goes back to `next` (same-site paths only). The order form fills in the customer's name, and email and phone from their latest order, when those fields are empty. Orders placed while logged in save `customer_id`.
+- API: `GET /api/account`, `POST /api/account/register`, `POST /api/account/login`, `POST /api/account/logout` (POSTs must be JSON, else 415).
+
 ### 4. Owner's orders page (`/admin`)
 - HTTP Basic login: any username, password = `ADMIN_PASSWORD` from `.env`. If unset, `/admin` returns 503.
 - Table of orders sorted by date needed (soonest first): date, cake + size + message, name/email/phone, pickup/delivery + address, notes, total, status.
@@ -88,8 +97,9 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - `src/db.js`: schema and seeding (`openDb(file)`, use `':memory:'` in tests)
 - `src/orders.js`: order validation and pricing (pure functions)
 - `src/cakes.js`: cake validation for the owner's cakes page (pure function) and its limits
+- `src/customers.js`: customer account rules and password hashing
 - `src/app.js`: `createApp({ db, adminPassword, now })`, all routes
-- `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`, `track.html` (order status lookup); `images/` holds the cake photos
+- `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`, `track.html` (order status lookup), `login.html` + `js/login.js` (customer login and sign-up), `js/account.js` (header Log in button); `images/` holds the cake photos
 - `views/admin.html`: owner's orders page, served only at `/admin` behind HTTP Basic auth
 - `views/admin-cakes.html`: owner's cakes page, served only at `/admin/cakes` behind the same login
 - `test/`: tests
@@ -109,6 +119,7 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - Insert user text with `textContent` (the `el()` helper in `public/js/common.js`), never `innerHTML`.
 - Customers look up orders only by the random `ref`, never by the numeric id.
 - Keep admin pages out of `public/` (they live in `views/`) so they can't be served without the login. Add each new admin page as an explicit route with `requireAdmin`.
+- Customer accounts are never shown to other customers or by numeric id; `/api/account` only ever returns the logged-in customer's own details.
 - Every admin change (POST/PUT/PATCH under `/api/admin`) must send JSON; other content types get 415. This stops other websites using the browser's saved login to submit forms. Don't add CORS headers to admin routes.
 - Every response sends `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` so no other site can frame the pages. Keep these. That includes 404s: the app has its own final 404 handler and `express.static` runs with `redirect: false`, because Express's built-in 404 and folder redirect replace the CSP header.
 - Cake names, flavours and descriptions (`src/cakes.js`): invisible characters are removed before trimming (U+00AD, U+034F, U+115F, U+1160, U+180E, U+200B, U+2060–U+2064, U+2800, U+3164, U+FEFF, U+FFA0). Direction marks (U+200E/F, U+202A–E, U+2066–9) and the joiners U+200C/U+200D are kept as typed (Arabic, Hebrew and Hindi need them) but ignored when checking for an empty value or a duplicate name (`withoutIgnorable`, also used by `foldName` in `src/app.js`).

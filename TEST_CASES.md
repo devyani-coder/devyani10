@@ -67,6 +67,29 @@ Prices assume the starter settings in `src/config.js`.
 | T-11 | Phone width | Open the page at 375 px wide (browser dev tools) with a Ready order | Box, button, the four steps and the details fit without sideways scrolling; the long reference wraps | |
 | T-12 | Keyboard and screen reader | Use Tab and Enter only; with a screen reader on, check a wrong reference | Form works without a mouse; the error and the result are read out | |
 
+## Customer accounts (`/login.html`)
+
+Use a made-up username such as `testcake1`. Accounts are kept in the same database as orders.
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| L-01 | Log in button | Open `/`, `/order.html`, a confirmation page and `/track.html` while logged out | Each header shows a "Log in" button on the right | |
+| L-02 | Sign up from the order form | Open `/order.html?cake=3`, click Log in, fill "Create an account" (name, username, password like `cake1234x`) → Create account | Back on the order form with the same cake chosen; header shows "Hi, <name>" and "Log out"; the Name box is filled in | |
+| L-03 | Sign-up errors | Click Create account with everything empty; then try username `a`, password `short` | A message under each field; nothing else changes | |
+| L-04 | Username taken | Sign up again with the same username in capitals (`TESTCAKE1`) | "That username is already taken. Please choose another, or log in." | |
+| L-05 | Password same as username | Username `cake1234`, password `CAKE1234` | "Password must not be the same as your username." | |
+| L-06 | Wrong password / unknown user | Log in with a wrong password; then with a username that doesn't exist | Both show exactly "Username or password is incorrect." at the top of the form | |
+| L-07 | Too many wrong passwords | Enter a wrong password 5 times, then the right one | 6th try: "Too many wrong passwords. Please try again in 15 minutes."; the right password works again after 15 minutes (or after restarting the server) | |
+| L-08 | Repeat order fills contact details | While logged in, place an order; open the order form again | Name, email and phone are filled in from the last order; anything you type first is not overwritten | |
+| L-09 | Log out | Click "Log out" in the header, then reload | Header shows "Log in" again; the order form is empty | |
+| L-10 | Stays logged in | Log in, close the browser completely, open `/` again | Still "Hi, <name>" (login lasts 30 days) | |
+| L-11 | Already logged in | While logged in, open `/login.html` | "You're logged in" with your name and an "Order a cake" button; no forms | |
+| L-12 | Safe redirect | Open `/login.html?next=/%09/example.com` and log in | You land on this site (`/` or a page of it), never on example.com (ACC-BUG-02) | |
+| L-13 | Cookie settings | After logging in, open DevTools → Application → Cookies | `cake_session` is HttpOnly, SameSite Lax, expires in 30 days; on the live (https) site it is also Secure | |
+| L-14 | Name with HTML | Sign up with name `<b>Asha</b>` | Header shows `Hi, <b>Asha</b>` as plain text, not bold | |
+| L-15 | Guests still order | In a private window (not logged in), place an order | Works exactly as before; no login asked for | |
+| L-16 | Phone width | Open `/order.html` at 375 px wide, logged in and logged out | Header items wrap neatly; no sideways scrolling | |
+
 ## Owner's orders page (`/admin`)
 
 | ID | What to test | Steps | Expected result | Result |
@@ -109,4 +132,4 @@ Prices assume the starter settings in `src/config.js`.
 |---|---|---|---|---|
 | G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
 | G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
-| G-03 | Automated tests | Run `npm test` | All tests pass (714 at the time of writing) | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (883 at the time of writing: 882 pass, 1 todo for open bug ACC-BUG-03) | |

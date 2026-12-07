@@ -1,5 +1,5 @@
 import express from 'express';
-import { randomUUID, createHash, timingSafeEqual } from 'node:crypto';
+import { randomUUID, randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   CURRENCY,
@@ -10,13 +10,31 @@ import {
   MAX_LEAD_DAYS,
   MAX_MESSAGE_LENGTH,
   ORDER_STATUSES,
+  LOGIN_DAYS,
+  MAX_LOGIN_ATTEMPTS,
+  LOCKOUT_MINUTES,
 } from './config.js';
 import { validateOrder, localDate } from './orders.js';
 import { validateCake, withoutIgnorable, CAKE_LIMITS } from './cakes.js';
+import { validateRegistration, validateLogin, hashPassword, checkPassword, CUSTOMER_LIMITS } from './customers.js';
 
 const publicDir = fileURLToPath(new URL('../public', import.meta.url));
 const adminPage = fileURLToPath(new URL('../views/admin.html', import.meta.url));
 const adminCakesPage = fileURLToPath(new URL('../views/admin-cakes.html', import.meta.url));
+
+const SESSION_COOKIE = 'cake_session';
+const DAY_MS = 86_400_000;
+const sha256 = (s) => createHash('sha256').update(s).digest('hex');
+// Checked when a username doesn't exist, so a wrong username takes as long as a wrong password.
+const DUMMY_HASH = hashPassword('not-a-real-password-1');
+
+function readCookie(req, name) {
+  for (const part of (req.get('cookie') || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+  }
+  return '';
+}
 
 function sameSecret(a, b) {
   const ha = createHash('sha256').update(a).digest();
@@ -34,6 +52,7 @@ function sameSecret(a, b) {
 export function createApp({ db, adminPassword, now = () => new Date() }) {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 1); // Render's proxy says whether the visit was https (for the Secure cookie flag)
 
   // Never let another website show these pages inside a frame (clickjacking defence).
   app.use((req, res, next) => {
@@ -50,8 +69,8 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
     cakeById: db.prepare('SELECT id, base_price_cents, available FROM cakes WHERE id = ?'),
     insertOrder: db.prepare(`
       INSERT INTO orders (ref, cake_id, size, message, needed_on, fulfilment, address,
-                          customer_name, email, phone, notes, total_cents)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+                          customer_name, email, phone, notes, total_cents, customer_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     orderByRef: db.prepare(`
       SELECT o.ref, c.name AS cake_name, o.size, o.message, o.needed_on, o.fulfilment,
              o.address, o.customer_name, o.total_cents, o.status, o.created_at
@@ -75,6 +94,15 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
     updateCake: db.prepare(
       'UPDATE cakes SET name = ?, description = ?, flavour = ?, recipe = ?, base_price_cents = ?, available = ? WHERE id = ?',
     ),
+    customerByUsername: db.prepare('SELECT id, username, password_hash, name FROM customers WHERE username = ?'),
+    insertCustomer: db.prepare('INSERT INTO customers (username, password_hash, name) VALUES (?, ?, ?)'),
+    insertSession: db.prepare('INSERT INTO customer_sessions (token_hash, customer_id, expires_at) VALUES (?, ?, ?)'),
+    sessionCustomer: db.prepare(`
+      SELECT c.id, c.username, c.name FROM customer_sessions s JOIN customers c ON c.id = s.customer_id
+      WHERE s.token_hash = ? AND s.expires_at > ?`),
+    deleteSession: db.prepare('DELETE FROM customer_sessions WHERE token_hash = ?'),
+    deleteExpiredSessions: db.prepare('DELETE FROM customer_sessions WHERE expires_at <= ?'),
+    lastOrderContact: db.prepare('SELECT email, phone FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 1'),
   };
 
   // ---- Owner-only routes (HTTP Basic auth; any username, password = ADMIN_PASSWORD) ----
@@ -159,6 +187,103 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
     res.json({ ok: true });
   });
 
+  // ---- Customer accounts (repeat customers log in; ordering without an account still works) ----
+  // Changes must be JSON, like the admin API, so other websites can't post plain forms here.
+  app.use('/api/account', (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !req.is('application/json')) {
+      return res.status(415).json({ error: 'Send JSON.' });
+    }
+    next();
+  });
+
+  function currentCustomer(req) {
+    const token = readCookie(req, SESSION_COOKIE);
+    if (!/^[0-9a-f]{64}$/.test(token)) return null;
+    return q.sessionCustomer.get(sha256(token), now().toISOString()) ?? null;
+  }
+
+  function startSession(req, res, customerId) {
+    const token = randomBytes(32).toString('hex');
+    q.deleteExpiredSessions.run(now().toISOString());
+    q.insertSession.run(sha256(token), customerId, new Date(now().getTime() + LOGIN_DAYS * DAY_MS).toISOString());
+    res.cookie(SESSION_COOKIE, token, {
+      httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/', maxAge: LOGIN_DAYS * DAY_MS,
+    });
+  }
+
+  // Wrong passwords in a row per username; after MAX_LOGIN_ATTEMPTS the username is locked for a while.
+  const failedLogins = new Map(); // username -> { count, lockedUntil }
+  function lockedMinutes(username) {
+    const f = failedLogins.get(username);
+    const left = f ? f.lockedUntil - now().getTime() : 0;
+    return left > 0 ? Math.ceil(left / 60_000) : 0;
+  }
+  function recordFailedLogin(username) {
+    const f = failedLogins.get(username) ?? { count: 0, lockedUntil: 0 };
+    if (f.lockedUntil) f.count = 0; // an earlier lock has run out: start counting again
+    f.count += 1;
+    f.lockedUntil = f.count >= MAX_LOGIN_ATTEMPTS ? now().getTime() + LOCKOUT_MINUTES * 60_000 : 0;
+    failedLogins.set(username, f);
+  }
+
+  // Name from the account; email and phone from the customer's latest order, to fill the order form.
+  const accountInfo = (c) => {
+    const last = q.lastOrderContact.get(c.id);
+    return { username: c.username, name: c.name, email: last?.email ?? '', phone: last?.phone ?? '' };
+  };
+  const USERNAME_TAKEN = 'That username is already taken. Please choose another, or log in.';
+
+  app.get('/api/account', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const c = currentCustomer(req);
+    res.json({ customer: c ? accountInfo(c) : null, limits: CUSTOMER_LIMITS });
+  });
+
+  app.post('/api/account/register', (req, res) => {
+    const result = validateRegistration(req.body, { usernameTaken: (u) => !!q.customerByUsername.get(u) });
+    if (result.errors) return res.status(400).json({ errors: result.errors });
+    const { username, password, name } = result.customer;
+    let id;
+    try {
+      id = Number(q.insertCustomer.run(username, hashPassword(password), name).lastInsertRowid);
+    } catch (err) {
+      // Two sign-ups with the same username at once: the UNIQUE index stops the second.
+      if (/UNIQUE/.test(err.message)) return res.status(400).json({ errors: { username: USERNAME_TAKEN } });
+      throw err;
+    }
+    startSession(req, res, id);
+    res.status(201).json({ customer: { username, name, email: '', phone: '' } });
+  });
+
+  app.post('/api/account/login', (req, res) => {
+    const result = validateLogin(req.body);
+    if (result.errors) return res.status(400).json({ errors: result.errors });
+    const { username, password } = result;
+
+    const minutes = lockedMinutes(username);
+    if (minutes) {
+      const unit = minutes === 1 ? 'minute' : 'minutes';
+      return res.status(429).json({ errors: { form: `Too many wrong passwords. Please try again in ${minutes} ${unit}.` } });
+    }
+
+    const customer = q.customerByUsername.get(username);
+    const passwordOk = checkPassword(password, customer?.password_hash ?? DUMMY_HASH);
+    if (!customer || !passwordOk) {
+      recordFailedLogin(username);
+      return res.status(401).json({ errors: { form: 'Username or password is incorrect.' } });
+    }
+    failedLogins.delete(username);
+    startSession(req, res, customer.id);
+    res.json({ customer: accountInfo(customer) });
+  });
+
+  app.post('/api/account/logout', (req, res) => {
+    const token = readCookie(req, SESSION_COOKIE);
+    if (token) q.deleteSession.run(sha256(token));
+    res.clearCookie(SESSION_COOKIE, { httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/' });
+    res.status(204).end();
+  });
+
   // ---- Public API ----
   app.get('/api/menu', (req, res) => {
     res.json({
@@ -185,7 +310,7 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
     const ref = randomUUID();
     q.insertOrder.run(
       ref, o.cakeId, o.size, o.message, o.neededOn, o.fulfilment, o.address,
-      o.customerName, o.email, o.phone, o.notes, o.totalCents,
+      o.customerName, o.email, o.phone, o.notes, o.totalCents, currentCustomer(req)?.id ?? null,
     );
     res.status(201).json({ ref });
   });

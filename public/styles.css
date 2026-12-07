@@ -98,7 +98,7 @@ legend { font-weight: 700; font-size: 1.05rem; margin-bottom: 10px; }
 .field { margin-bottom: 14px; }
 .field label, .field .label { display: block; font-weight: 600; margin-bottom: 4px; }
 .hint { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
-input[type='text'], input[type='email'], input[type='tel'], input[type='date'], select, textarea {
+input[type='text'], input[type='email'], input[type='tel'], input[type='date'], input[type='password'], select, textarea {
   width: 100%;
   padding: 9px 11px;
   font: inherit;
@@ -155,3 +155,18 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 
 .hidden { display: none !important; }
 footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 24px 16px; }
+
+/* Header: logo on the left, links and the Log in button on the right */
+.site-header .inner { gap: 16px; flex-wrap: wrap; }
+.site-header .logo { margin-right: auto; }
+.button.small { padding: 6px 14px; font-size: 0.9rem; }
+.site-header .inner > a.button { color: #fff; }
+.button.secondary { background: transparent; color: var(--accent-dark); border: 1px solid var(--accent); }
+.button.secondary:hover { background: var(--accent); color: #fff; }
+.account { display: flex; align-items: center; gap: 10px; }
+.account .hello { font-weight: 600; }
+
+/* Login page */
+.login { max-width: 460px; margin: 0 auto; }
+.login .panel { margin-bottom: 20px; }
+.login h2 { margin: 0 0 4px; font-size: 1.2rem; }
