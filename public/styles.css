@@ -130,6 +130,27 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .confirm dl { text-align: left; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; }
 .confirm dt { color: var(--muted); }
 .confirm dd { margin: 0; }
+/* Track your order */
+.site-header .inner > a:not(.logo) { font-weight: 600; text-decoration: none; }
+.site-header .inner > a[aria-current] { color: var(--text); }
+.track { max-width: 560px; margin: 0 auto; }
+.track form { margin-bottom: 20px; }
+.track h2 { margin: 0 0 4px; }
+.track dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
+.track dt { color: var(--muted); }
+.track dd { margin: 0; }
+.steps { display: flex; list-style: none; padding: 0; margin: 0 0 20px; counter-reset: step; }
+.steps li { flex: 1; text-align: center; font-size: 0.85rem; color: var(--muted); position: relative; counter-increment: step; }
+.steps li::before {
+  content: counter(step); display: grid; place-items: center; width: 28px; height: 28px; margin: 0 auto 4px;
+  border-radius: 50%; border: 2px solid var(--border); background: var(--surface); position: relative; z-index: 1;
+}
+.steps li + li::after { content: ''; position: absolute; top: 14px; right: 50%; width: 100%; height: 2px; background: var(--border); }
+.steps li.done, .steps li.current { color: var(--text); font-weight: 600; }
+.steps li.done::before { content: '✔'; background: var(--ok); border-color: var(--ok); color: #fff; }
+.steps li.current::before { background: var(--accent); border-color: var(--accent); color: #fff; }
+.steps li.done::after, .steps li.current::after { background: var(--ok); }
+
 .ref { font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; word-break: break-all; }
 
 .hidden { display: none !important; }

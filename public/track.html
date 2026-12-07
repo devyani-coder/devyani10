@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cake Shop – Track your order</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner"><a class="logo" href="/">🎂 Cake <span>Shop</span></a><a href="/track.html" aria-current="page">Track my order</a></div>
+  </header>
+
+  <main>
+    <section class="track">
+      <h1>Track your order</h1>
+      <p class="lead">Enter the order reference from your confirmation page, or paste the whole link.</p>
+
+      <form id="track-form" class="panel" novalidate>
+        <div class="field">
+          <label for="ref">Order reference</label>
+          <input type="text" id="ref" name="ref" autocomplete="off" spellcheck="false"
+                 placeholder="e.g. 3f2b8c1e-…" required>
+        </div>
+        <p id="error" class="form-error hidden" role="alert"></p>
+        <button class="button" type="submit" id="find">Check status</button>
+      </form>
+
+      <section id="result" class="panel hidden" aria-live="polite">
+        <h2 id="headline"></h2>
+        <p id="explain" class="lead"></p>
+        <ol id="steps" class="steps"></ol>
+        <dl id="details"></dl>
+      </section>
+    </section>
+  </main>
+
+  <script type="module">
+    import { getJson, moneyFormatter, formatDate, el } from '/js/common.js';
+
+    const form = document.getElementById('track-form');
+    const input = document.getElementById('ref');
+    const errorEl = document.getElementById('error');
+    const result = document.getElementById('result');
+    const findBtn = document.getElementById('find');
+
+    const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+    const STEPS = [['new', 'Received'], ['confirmed', 'Confirmed'], ['ready', 'Ready'], ['completed', 'Completed']];
+
+    function message(order) {
+      const pickup = order.fulfilment === 'pickup';
+      switch (order.status) {
+        case 'new': return ['Order received', "We've got your order and will contact you soon to confirm it."];
+        case 'confirmed': return ['Order confirmed', "Your order is confirmed and we'll bake it fresh for the day you need it."];
+        case 'ready': return pickup
+          ? ['Ready for pickup', 'Your cake is ready. Please collect it and pay at the shop.']
+          : ['Ready for delivery', 'Your cake is ready and will be delivered soon. Please pay on delivery.'];
+        case 'completed': return ['Completed', pickup ? 'Your cake has been picked up. Enjoy!' : 'Your cake has been delivered. Enjoy!'];
+        case 'cancelled': return ['Order cancelled', 'This order was cancelled. If you did not expect this, please contact the shop.'];
+        default: return ['Order status', order.status];
+      }
+    }
+
+    function showError(text) {
+      result.classList.add('hidden');
+      errorEl.textContent = text;
+      errorEl.classList.remove('hidden');
+    }
+
+    async function lookup(raw) {
+      errorEl.classList.add('hidden');
+      const match = raw.match(UUID);
+      if (!match) return showError('Please enter your order reference. It looks like 3f2b8c1e-1a2b-4c3d-8e9f-0a1b2c3d4e5f.');
+      const ref = match[0].toLowerCase();
+
+      findBtn.disabled = true;
+      try {
+        const res = await fetch(`/api/orders/${encodeURIComponent(ref)}`);
+        if (res.status === 404) return showError("We couldn't find an order with that reference. Please check it and try again.");
+        if (!res.ok) throw new Error(res.status);
+        render(await res.json());
+        history.replaceState(null, '', `?ref=${ref}`); // so this page can be bookmarked
+      } catch {
+        showError('Something went wrong. Please try again in a moment.');
+      } finally {
+        findBtn.disabled = false;
+      }
+    }
+
+    function render({ order, sizes, currency, locale }) {
+      const money = moneyFormatter(currency, locale);
+      const [headline, explain] = message(order);
+      document.getElementById('headline').textContent = headline;
+      document.getElementById('explain').textContent = explain;
+
+      const stepsEl = document.getElementById('steps');
+      const at = STEPS.findIndex(([s]) => s === order.status);
+      stepsEl.classList.toggle('hidden', order.status === 'cancelled');
+      stepsEl.replaceChildren(...STEPS.map(([, label], i) => el('li', {
+        class: i < at || order.status === 'completed' ? 'done' : i === at ? 'current' : '',
+        ...(i === at ? { 'aria-current': 'step' } : {}),
+        text: label,
+      })));
+
+      const rows = [
+        ['Cake', order.cake_name],
+        ['Size', sizes[order.size]?.label ?? order.size],
+        ['Message', order.message || '—'],
+        [order.fulfilment === 'delivery' ? 'Delivery on' : 'Pickup on', formatDate(order.needed_on, locale)],
+        ['Total', `${money(order.total_cents)} (pay on ${order.fulfilment})`],
+        ['Reference', order.ref],
+      ];
+      document.getElementById('details').replaceChildren(
+        ...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { class: k === 'Reference' ? 'ref' : '', text: v })]),
+      );
+      result.classList.remove('hidden');
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      lookup(input.value);
+    });
+
+    // Opened as /track.html?ref=<uuid> (e.g. from a bookmark): look it up straight away.
+    const fromLink = new URLSearchParams(location.search).get('ref');
+    if (fromLink) {
+      input.value = fromLink;
+      lookup(fromLink);
+    }
+  </script>
+</body>
+</html>

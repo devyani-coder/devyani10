@@ -50,6 +50,23 @@ Prices assume the starter settings in `src/config.js`.
 | C-04 | Wrong link | Change a few letters of `ref=` in the address bar | "Sorry, we couldn't find that order." | |
 | C-05 | Status updates | Change the order to "Ready" in `/admin`, refresh confirmation | Status shows "Ready" | |
 
+## Track your order (`/track.html`)
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| T-01 | Header link | On `/` and on a confirmation page, click "Track my order" at the top right | `/track.html` opens with an empty box; on that page the header link is shown as the current page | |
+| T-02 | Link in the confirmation hint | On a confirmation page, click "Track my order" in the grey hint under the reference | `/track.html` opens | |
+| T-03 | Look up by reference | Copy the reference from a confirmation page, paste it, click Check status | "Order received", progress bar with "Received" highlighted, cake, size, message, date, total, reference; address bar changes to `/track.html?ref=<reference>` | |
+| T-04 | Paste the whole link | Paste the full confirmation link (`http://localhost:3000/confirmation.html?ref=…`) and press Enter | Same result as T-03 | |
+| T-05 | Bookmark / reload | After T-03, reload the page (or open the bookmarked address in a new tab) | The order shows straight away without clicking | |
+| T-06 | Wrong reference | Change one letter of a real reference (keep the same length) and check | "We couldn't find an order with that reference. Please check it and try again." | |
+| T-07 | Nothing useful typed | Click Check status with an empty box, then with `hello` | Red message "Please enter your order reference. It looks like …"; nothing else changes | |
+| T-08 | Every status | In `/admin`, set a pickup order to Confirmed, Ready, Completed, Cancelled, checking the track page after each; repeat Ready and Completed for a delivery order | Headline and text match the status; Ready says "pickup" or "delivery" correctly; the bar fills step by step (all ticked when Completed); no bar when Cancelled | |
+| T-09 | No private data | Look up a delivery order | Name, address, email and phone are **not** shown anywhere on the page | |
+| T-10 | Server down | Look up an order, stop the server, click Check status again | "Something went wrong. Please try again in a moment."; the old result disappears; the button works again after restarting the server | |
+| T-11 | Phone width | Open the page at 375 px wide (browser dev tools) with a Ready order | Box, button, the four steps and the details fit without sideways scrolling; the long reference wraps | |
+| T-12 | Keyboard and screen reader | Use Tab and Enter only; with a screen reader on, check a wrong reference | Form works without a mouse; the error and the result are read out | |
+
 ## Owner's orders page (`/admin`)
 
 | ID | What to test | Steps | Expected result | Result |
@@ -92,4 +109,4 @@ Prices assume the starter settings in `src/config.js`.
 |---|---|---|---|---|
 | G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
 | G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
-| G-03 | Automated tests | Run `npm test` | All tests pass (638 at the time of writing) | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (714 at the time of writing) | |
