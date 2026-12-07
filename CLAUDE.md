@@ -59,7 +59,7 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - Table of orders sorted by date needed (soonest first): date, cake + size + message, name/email/phone, pickup/delivery + address, notes, total, status.
 - Filter: open orders (default; hides completed and cancelled), all orders, or new only.
 - Status can be changed per order: `new` → `confirmed` → `ready` → `completed`, or `cancelled`. New orders have a coloured left edge.
-- Links at the top switch between **Orders** (`/admin`) and **Cakes** (`/admin/cakes`).
+- Links at the top switch between **Orders** (`/admin`), **Cakes** (`/admin/cakes`) and **Customers** (`/admin/customers`).
 
 ### 5. Manage cakes (`/admin/cakes`)
 - Same login as the orders page. Lists every cake, including hidden ones, with price, menu status and number of orders.
@@ -68,6 +68,11 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - **Hide from menu / Show on menu:** hidden cakes disappear from the menu and can't be ordered; past orders are kept.
 - Cakes are never deleted, because orders point to them.
 - API: `GET /api/admin/cakes`, `POST /api/admin/cakes`, `PUT /api/admin/cakes/:id` (full cake as JSON).
+
+### 6. Customers (`/admin/customers`)
+- Same login as the orders page. Read-only table of customer accounts, newest first: name, username, joined date, number of orders placed while logged in, last order date.
+- Never shows password hashes or login sessions; email and phone stay on each order.
+- API: `GET /api/admin/customers`.
 
 ## Planned features (not built yet; confirm with the user before building)
 - **Photo upload for new cakes:** the starter cakes have photos; cakes added on `/admin/cakes` still show the 🎂 placeholder. Upload or choose a photo there and set `image_url`.
@@ -102,6 +107,7 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`, `track.html` (order status lookup), `login.html` + `js/login.js` (customer login and sign-up), `js/account.js` (header Log in button); `images/` holds the cake photos
 - `views/admin.html`: owner's orders page, served only at `/admin` behind HTTP Basic auth
 - `views/admin-cakes.html`: owner's cakes page, served only at `/admin/cakes` behind the same login
+- `views/admin-customers.html`: owner's customers page, served only at `/admin/customers` behind the same login
 - `test/`: tests
 
 ## API

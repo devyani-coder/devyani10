@@ -21,6 +21,7 @@ import { validateRegistration, validateLogin, hashPassword, checkPassword, CUSTO
 const publicDir = fileURLToPath(new URL('../public', import.meta.url));
 const adminPage = fileURLToPath(new URL('../views/admin.html', import.meta.url));
 const adminCakesPage = fileURLToPath(new URL('../views/admin-cakes.html', import.meta.url));
+const adminCustomersPage = fileURLToPath(new URL('../views/admin-customers.html', import.meta.url));
 
 const SESSION_COOKIE = 'cake_session';
 const DAY_MS = 86_400_000;
@@ -103,6 +104,12 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
     deleteSession: db.prepare('DELETE FROM customer_sessions WHERE token_hash = ?'),
     deleteExpiredSessions: db.prepare('DELETE FROM customer_sessions WHERE expires_at <= ?'),
     lastOrderContact: db.prepare('SELECT email, phone FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 1'),
+    // Owner's customers page. Never includes password hashes or sessions.
+    allCustomers: db.prepare(`
+      SELECT c.id, c.username, c.name, c.created_at,
+             (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS order_count,
+             (SELECT MAX(o.created_at) FROM orders o WHERE o.customer_id = c.id) AS last_order_at
+      FROM customers c ORDER BY c.id DESC`),
   };
 
   // ---- Owner-only routes (HTTP Basic auth; any username, password = ADMIN_PASSWORD) ----
@@ -122,6 +129,7 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
 
   app.get('/admin', requireAdmin, (req, res) => res.sendFile(adminPage));
   app.get('/admin/cakes', requireAdmin, (req, res) => res.sendFile(adminCakesPage));
+  app.get('/admin/customers', requireAdmin, (req, res) => res.sendFile(adminCustomersPage));
   app.use('/api/admin', requireAdmin);
 
   // Browsers send Basic-auth credentials automatically, even on requests started by
@@ -163,6 +171,11 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
     const wanted = foldName(name);
     return q.otherCakeNames.all(excludeId).some((row) => foldName(row.name) === wanted);
   };
+
+  app.get('/api/admin/customers', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ customers: q.allCustomers.all(), locale: LOCALE });
+  });
 
   app.get('/api/admin/cakes', (req, res) => {
     res.json({ cakes: q.allCakes.all().map(cakeRow), limits: CAKE_LIMITS, currency: CURRENCY, locale: LOCALE });

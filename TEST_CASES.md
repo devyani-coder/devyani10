@@ -126,10 +126,25 @@ Use a made-up username such as `testcake1`. Accounts are kept in the same databa
 | K-17 | Remove a recipe | Edit a cake, clear "Short recipe" → Save changes | Saved; the cake on `/` has no "Short recipe" link | |
 | K-18 | Hide/show keeps the recipe and photo | Click "Hide from menu" then "Show on menu" on Classic Chocolate, then open `/` | The cake is back with its photo **and** its recipe (BUG-14) | |
 
+## Owner's customers page (`/admin/customers`)
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| U-01 | Login required | Open `/admin/customers` in a private window | Browser asks for the login; Cancel shows "Login required." | |
+| U-02 | Nav links | On `/admin`, `/admin/cakes` and `/admin/customers` click Orders, Cakes, Customers in turn | Each opens the right page; the current page's link is bold and not underlined | |
+| U-03 | No customers yet | Fresh database, open Customers | "No customers have made an account yet." and no table | |
+| U-04 | New customer shows | Create an account on `/login.html`, refresh Customers | Top row: their name, username (lowercase), today's date as Joined, Orders 0, Last order — ; line says "1 customer" | |
+| U-05 | Orders counted | Logged in, place 2 orders; log out and place 1 guest order | Orders 2, Last order today; the guest order is not counted | |
+| U-06 | Newest first | Create a second account | It appears above the first; line says "2 customers" | |
+| U-07 | Special characters | Create an account with the name `<b>Asha</b>` | Name shows the text `<b>Asha</b>` literally, not bold | |
+| U-08 | Late-evening sign-up | Create an account after 11 pm (shop's time) | Joined shows today's date, not yesterday's | |
+| U-09 | Nothing private shown | Look at the page and at `/api/admin/customers` in the browser | No passwords, hashes, email or phone anywhere | |
+| U-10 | Narrow screen | Open Customers on a phone or a narrow window | Table scrolls sideways inside its box; page does not overflow | |
+
 ## General
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
 | G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
 | G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
-| G-03 | Automated tests | Run `npm test` | All tests pass (883 at the time of writing: 882 pass, 1 todo for open bug ACC-BUG-03) | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (947 at the time of writing: 946 pass, 1 todo for open bug ACC-BUG-03) | |

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Cake Shop – Customers</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    main { max-width: 1200px; }
+    .admin-nav { display: flex; gap: 16px; }
+    .admin-nav a[aria-current] { font-weight: 700; color: var(--text); text-decoration: none; }
+    .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+    table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #faf1ec; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    td.num { text-align: right; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner">
+      <a class="logo" href="/">🎂 Cake <span>Shop</span></a>
+      <nav class="admin-nav"><a href="/admin">Orders</a><a href="/admin/cakes">Cakes</a><a href="/admin/customers" aria-current="page">Customers</a></nav>
+    </div>
+  </header>
+
+  <main>
+    <h1>Customers</h1>
+    <p class="lead">Customers who made an account to log in, newest first. Passwords are never shown. Email and phone are on each order.</p>
+    <p id="status">Loading customers…</p>
+    <div class="table-wrap hidden" id="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Name</th><th>Username</th><th>Joined</th><th>Orders</th><th>Last order</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script type="module">
+    import { el } from '/js/common.js';
+
+    const status = document.getElementById('status');
+    try {
+      const res = await fetch('/api/admin/customers', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      const { customers, locale } = await res.json();
+
+      // created_at is SQLite's UTC "YYYY-MM-DD HH:MM:SS"; show it in the shop's local date.
+      const when = (s) => (s
+        ? new Date(`${s.replace(' ', 'T')}Z`).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })
+        : '—');
+
+      document.getElementById('rows').replaceChildren(...customers.map((c) => el('tr', {},
+        el('td', { text: c.name }),
+        el('td', { text: c.username }),
+        el('td', { text: when(c.created_at) }),
+        el('td', { class: 'num', text: String(c.order_count) }),
+        el('td', { text: when(c.last_order_at) }),
+      )));
+
+      if (customers.length) {
+        status.textContent = `${customers.length} customer${customers.length === 1 ? '' : 's'}`;
+        document.getElementById('table-wrap').classList.remove('hidden');
+      } else {
+        status.textContent = 'No customers have made an account yet.';
+      }
+    } catch {
+      status.textContent = 'Sorry, the customers could not be loaded. Please refresh the page.';
+    }
+  </script>
+</body>
+</html>
