@@ -1,7 +1,8 @@
-// Site background (test cycle 2026-12-08): public/images/pattern.svg (a faint 240×240 line-drawing tile)
-// and the last `body` / `.site-header` rules in public/styles.css (two radial glows over the tiled pattern,
-// solid --bg fallback, header at 0.92 white with a blur). Case IDs match
-// docs/test-reports/2026-12-08-site-background.md. The app runs on a random port with an in-memory
+// Site background (test cycle 2026-12-08, updated for the bakery redraw the same day): public/images/pattern.svg
+// (a faint 280×280 tile of hand-drawn bakery items in cocoa brown #8b5e3c) and the last `body` / `.site-header`
+// rules in public/styles.css (honey glow top-right, rose glow bottom-left over the tiled pattern, solid --bg
+// fallback, header at 0.92 white with a blur). Case IDs match docs/test-reports/2026-12-08-site-background.md
+// and docs/test-reports/2026-12-08-cake-photos-bakery-background.md. The app runs on a random port with an in-memory
 // database; data/cakes.db is never touched.
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,6 +16,8 @@ const SVG_URL = '/images/pattern.svg';
 const svg = read(SVG_PATH);
 const css = read('public/styles.css');
 const MAX_SVG_BYTES = 4096;
+const COCOA = '#8b5e3c'; // the one colour the tile draws in
+const TILE = 280;
 const MAX_OPACITY = 0.15; // "faint": nothing in the tile may be drawn stronger than this
 const MIN_CONTRAST = 4.5; // WCAG AA for normal text
 const PASSWORD = 'test-admin-pw';
@@ -85,7 +88,7 @@ function effectiveOpacity(n, kind) {
 }
 const inherited = (n, attr) => { for (let p = n; p; p = p.parent) if (p.attrs[attr] !== undefined) return p.attrs[attr]; return undefined; };
 
-// Absolute points (incl. control points) of a path using M L H V Q Z and their lower-case forms.
+// Absolute points (incl. control points) of a path using M L H V Q C Z and their lower-case forms.
 function pathPoints(d) {
   const toks = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e-?\d+)?/g);
   const pts = [];
@@ -99,12 +102,28 @@ function pathPoints(d) {
       case 'H': { const a = n(); x = rel ? x + a : a; break; }
       case 'V': { const a = n(); y = rel ? y + a : a; break; }
       case 'Q': { const cx = n(), cy = n(), a = n(), b = n(); pts.push([rel ? x + cx : cx, rel ? y + cy : cy]); x = rel ? x + a : a; y = rel ? y + b : b; break; }
+      case 'C': { const c = [n(), n(), n(), n()], a = n(), b = n(); pts.push([rel ? x + c[0] : c[0], rel ? y + c[1] : c[1]], [rel ? x + c[2] : c[2], rel ? y + c[3] : c[3]]); x = rel ? x + a : a; y = rel ? y + b : b; break; }
       case 'Z': x = sx; y = sy; break;
       default: throw new Error(`path command ${cmd} not handled by this test`);
     }
     pts.push([x, y]);
   }
   return pts;
+}
+
+// transform="rotate(a cx cy)" is the only transform the tile may use (BG-SVG-N-04); apply it (and any on
+// parent groups) so the seam check sees where a mark really lands.
+const parseRotate = (t) => { const m = t.match(/^\s*rotate\(\s*(-?[\d.]+)(?:[\s,]+(-?[\d.]+)[\s,]+(-?[\d.]+))?\s*\)\s*$/); return m && { a: +m[1], cx: +(m[2] ?? 0), cy: +(m[3] ?? 0) }; };
+const rotate = ([x, y], { a, cx, cy }) => { const r = (a * Math.PI) / 180; const dx = x - cx, dy = y - cy; return [cx + dx * Math.cos(r) - dy * Math.sin(r), cy + dx * Math.sin(r) + dy * Math.cos(r)]; };
+const placed = (n, p) => { for (let q = n; q; q = q.parent) if (q.attrs.transform) p = rotate(p, parseRotate(q.attrs.transform)); return p; };
+// Points that bound a drawn element after its transforms, and how far the drawing reaches beyond each point.
+// (Bezier curves stay inside their control points, so checking those is enough.)
+function bounds(n) {
+  const a = n.attrs;
+  if (n.name === 'path') return pathPoints(a.d).map((p) => ({ p: placed(n, p), r: 0 }));
+  if (n.name === 'circle') return [{ p: placed(n, [+a.cx, +a.cy]), r: +a.r }];
+  if (n.name === 'rect') { const x = +a.x, y = +a.y, w = +a.width, h = +a.height; return [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map((p) => ({ p: placed(n, p), r: 0 })); }
+  return assert.fail(`no bounds check for <${n.name}>`);
 }
 
 // ---------------------------------------------------------------- CSS helpers
@@ -143,6 +162,35 @@ function worstBackground() {
   return c;
 }
 
+// The glows as real radial gradients: "radial-gradient(RXpx RYpx at PX% PY%, rgba(...), transparent S%)" on the
+// body box (w × h). Alpha falls linearly from the centre to S% of the ellipse radius.
+const glowLayers = splitLayers(lastBody['background-image']).slice(0, -1).map((layer) => {
+  const m = layer.match(/^radial-gradient\((\d+)px (\d+)px at (\d+)% (\d+)%, (rgba\([^)]*\)), transparent (\d+)%\)$/);
+  assert.ok(m, `glow layer not in the expected form: ${layer}`);
+  const [rx, ry, px, py, stop] = [m[1], m[2], m[3], m[4], m[6]].map(Number);
+  const { rgb, a } = rgba(m[5]);
+  return { rgb, alphaAt: (x, y, w, h) => { const d = Math.hypot((x - (w * px) / 100) / rx, (y - (h * py) / 100) / ry); return d >= stop / 100 ? 0 : a * (1 - d / (stop / 100)); } };
+});
+const SIZES = [320, 375, 414, 480, 768, 1024, 1280, 1920].flatMap((w) => [600, 800, 1200, 3000].map((h) => [w, h]));
+// Darkest real spot for a text colour: strongest pattern mark, then both glows as they really are at each point.
+function realWorst(text) {
+  const mark = drawn.flatMap((n) => ['stroke', 'fill'].map((kind) => {
+    const paint = inherited(n, kind) ?? (kind === 'fill' ? '#000000' : 'none');
+    return paint === 'none' ? null : { rgb: hex(paint), a: effectiveOpacity(n, kind) };
+  })).filter(Boolean).sort((p, q) => q.a - p.a)[0];
+  const under = over(hex(rootVars['--bg']), mark.rgb, mark.a);
+  let worst = { ratio: Infinity, at: '' };
+  for (const [w, h] of SIZES) {
+    for (let x = 0; x <= w; x += w / 60) for (let y = 0; y <= h; y += h / 60) {
+      let c = under;
+      for (const g of [...glowLayers].reverse()) c = over(c, g.rgb, g.alphaAt(x, y, w, h));
+      const ratio = contrast(text, c);
+      if (ratio < worst.ratio) worst = { ratio, at: `${Math.round(x)},${Math.round(y)} on ${w}×${h}` };
+    }
+  }
+  return worst;
+}
+
 // ---------------------------------------------------------------- app on a random port
 let server, base;
 before(async () => {
@@ -164,28 +212,31 @@ describe('BG-SVG public/images/pattern.svg', () => {
     assert.equal(svgRoot.attrs.xmlns, 'http://www.w3.org/2000/svg');
   });
 
-  test('BG-SVG-P-02 is a 240×240 tile (width, height and viewBox agree)', () => {
-    assert.equal(svgRoot.attrs.width, '240');
-    assert.equal(svgRoot.attrs.height, '240');
-    assert.equal(svgRoot.attrs.viewBox, '0 0 240 240');
+  test(`BG-SVG-P-02 is a ${TILE}×${TILE} tile (width, height and viewBox agree)`, () => {
+    assert.equal(svgRoot.attrs.width, String(TILE));
+    assert.equal(svgRoot.attrs.height, String(TILE));
+    assert.equal(svgRoot.attrs.viewBox, `0 0 ${TILE} ${TILE}`);
   });
 
-  test('BG-SVG-P-03 draws only in the accent colour (--accent) and has a transparent background', () => {
-    const accent = rootVars['--accent'].toLowerCase();
-    assert.ok(drawn.length > 0, 'the tile draws something');
+  test(`BG-SVG-P-03 draws only in cocoa brown (${COCOA}) and has a transparent background`, () => {
+    assert.ok(drawn.length >= 20, `the tile draws the bakery items (${drawn.length} marks)`);
     for (const n of drawn) {
       const stroke = inherited(n, 'stroke') ?? 'none';
-      assert.ok(stroke === 'none' || stroke.toLowerCase() === accent, `${n.name} stroke ${stroke}`);
+      assert.ok(stroke === 'none' || stroke.toLowerCase() === COCOA, `${n.name} stroke ${stroke}`);
       const fill = inherited(n, 'fill');
-      assert.ok(fill === 'none' || fill?.toLowerCase() === accent, `${n.name} fill ${fill}`);
+      assert.ok(fill === 'none' || fill?.toLowerCase() === COCOA, `${n.name} fill ${fill}`);
     }
-    // No shape covers the whole tile (that would be an opaque background).
-    assert.equal(drawn.filter((n) => n.name === 'rect').length, 0);
+    // Rects are only small outlines (rolling pin, whisk handle): none filled, none anywhere near tile size.
+    for (const r of drawn.filter((n) => n.name === 'rect')) {
+      assert.equal(inherited(r, 'fill'), 'none');
+      assert.ok(+r.attrs.width <= TILE / 4 && +r.attrs.height <= TILE / 4, `rect ${r.attrs.width}×${r.attrs.height}`);
+    }
     assert.equal(svgRoot.attrs.style, undefined);
+    assert.equal(svgRoot.attrs.fill, undefined);
   });
 
   test('BG-SVG-P-04 every element is a known, harmless SVG drawing element', () => {
-    const allowed = new Set(['svg', 'g', 'path', 'circle', 'ellipse', 'line', 'polyline', 'polygon']);
+    const allowed = new Set(['svg', 'g', 'path', 'circle', 'rect']);
     for (const n of nodes) assert.ok(allowed.has(n.name), `<${n.name}> not expected`);
   });
 
@@ -228,18 +279,17 @@ describe('BG-SVG public/images/pattern.svg', () => {
     }
     // The shipped range from the change description.
     const groupOpacities = nodes.filter((n) => n.attrs.opacity).map((n) => Number(n.attrs.opacity));
-    assert.deepEqual(groupOpacities, [0.13, 0.10]);
+    assert.deepEqual(groupOpacities, [0.14, 0.10]);
   });
 
-  test('BG-SVG-E-01 every mark stays inside the 240×240 tile, so nothing is cut off at the seams', () => {
+  test(`BG-SVG-E-01 every mark (after its rotation) stays inside the ${TILE}×${TILE} tile, so nothing is cut off at the seams`, () => {
     const tile = Number(svgRoot.attrs.width);
     for (const n of drawn) {
-      const half = num(inherited(n, 'stroke-width'), 1) / 2;
-      const pts = n.name === 'path' ? pathPoints(n.attrs.d)
-        : n.name === 'circle' ? (() => { const cx = +n.attrs.cx, cy = +n.attrs.cy, r = +n.attrs.r; return [[cx - r, cy - r], [cx + r, cy + r]]; })()
-          : assert.fail(`no bounds check for <${n.name}>`);
-      for (const [x, y] of pts) {
-        assert.ok(x - half >= 0 && x + half <= tile && y - half >= 0 && y + half <= tile, `${n.name} point ${x},${y}`);
+      const stroke = inherited(n, 'stroke');
+      const half = stroke === undefined || stroke === 'none' ? 0 : num(inherited(n, 'stroke-width'), 1) / 2;
+      for (const { p: [x, y], r } of bounds(n)) {
+        const m = r + half;
+        assert.ok(x - m >= 0 && x + m <= tile && y - m >= 0 && y + m <= tile, `${n.name} point ${x.toFixed(1)},${y.toFixed(1)}`);
       }
     }
   });
@@ -247,6 +297,20 @@ describe('BG-SVG public/images/pattern.svg', () => {
   test('BG-SVG-E-02 the path reader used by BG-SVG-E-01 handles relative commands correctly', () => {
     assert.deepEqual(pathPoints('M10 10 l5 5 v10 h-3 q1 2 3 4 z'), [[10, 10], [15, 15], [15, 25], [12, 25], [13, 27], [15, 29], [10, 10]]);
     assert.deepEqual(pathPoints('M0 0 L1 1 2 2'), [[0, 0], [1, 1], [2, 2]]);
+    assert.deepEqual(pathPoints('M10 10 C0 0 20 0 30 10 c1 1 2 2 3 3'), [[10, 10], [0, 0], [20, 0], [30, 10], [31, 11], [32, 12], [33, 13]]);
+    const q = (p) => p.map((v) => Math.round(v * 1000) / 1000 || 0);
+    assert.deepEqual(q(rotate([10, 0], parseRotate('rotate(90)'))), [0, 10]);
+    assert.deepEqual(q(rotate([12, 10], parseRotate('rotate(-90 10 10)'))), [10, 8]);
+    // A mark rotated past the edge is caught: the rolling pin's far handle turned 90° about the pin's centre lands lower down.
+    const pin = parseXml('<svg><g transform="rotate(90 240 110)"><rect x="268" y="107" width="6" height="6" rx="3"/></g></svg>');
+    assert.ok(bounds(pin.children[0].children[0]).some(({ p: [, y] }) => y > 140));
+  });
+
+  test('BG-SVG-N-04 the only transform used is rotate(), so the seam check (BG-SVG-E-01) sees every mark where it is drawn', () => {
+    const transformed = nodes.filter((n) => n.attrs.transform !== undefined);
+    assert.ok(transformed.length >= 1);
+    for (const n of transformed) assert.ok(parseRotate(n.attrs.transform), `<${n.name} transform="${n.attrs.transform}">`);
+    for (const bad of ['translate(10 0)', 'scale(2)', 'matrix(1 0 0 1 0 0)', 'rotate(10) translate(5)', 'skewX(5)']) assert.equal(parseRotate(bad), null, bad);
   });
 });
 
@@ -298,16 +362,16 @@ describe('BG-SRV pattern and stylesheet served by the app', () => {
 
 // ================================================================ the CSS
 describe('BG-CSS background and header rules in public/styles.css', () => {
-  test('BG-CSS-P-01 body has three layers: blush glow, warm glow, then the tiled pattern', () => {
+  test('BG-CSS-P-01 body has three layers: honey glow top-right, rose glow bottom-left, then the tiled pattern', () => {
     const layers = splitLayers(lastBody['background-image']);
     assert.equal(layers.length, 3);
-    assert.match(layers[0], /^radial-gradient\(.*at 100% 0%.*rgba\(194, 84, 111, [\d.]+\).*transparent/);
-    assert.match(layers[1], /^radial-gradient\(.*at 0% 100%.*rgba\(232, 170, 120, [\d.]+\).*transparent/);
+    assert.equal(layers[0], 'radial-gradient(900px 520px at 100% 0%, rgba(214, 160, 92, 0.12), transparent 65%)');
+    assert.equal(layers[1], 'radial-gradient(800px 480px at 0% 100%, rgba(194, 84, 111, 0.06), transparent 65%)');
     assert.equal(layers[2], `url('${SVG_URL}')`);
     assert.deepEqual(splitLayers(lastBody['background-repeat']), ['no-repeat', 'no-repeat', 'repeat']);
   });
 
-  test('BG-CSS-P-02 the pattern layer is tiled at the SVG\'s own size (240px 240px)', () => {
+  test('BG-CSS-P-02 the pattern layer is tiled at the SVG\'s own size (280px 280px)', () => {
     const sizes = splitLayers(lastBody['background-size']);
     assert.deepEqual(sizes, ['auto', 'auto', `${svgRoot.attrs.width}px ${svgRoot.attrs.height}px`]);
   });
@@ -331,10 +395,10 @@ describe('BG-CSS background and header rules in public/styles.css', () => {
     assert.ok(rulesOf('.site-header').some((r) => r.position === 'sticky'));
   });
 
-  test('BG-CSS-B-01 the glows are faint: each colour stop at most 0.10 alpha and fades to transparent', () => {
+  test('BG-CSS-B-01 the glows are faint: each colour stop at most 0.12 alpha and fades to transparent', () => {
     for (const layer of splitLayers(lastBody['background-image']).slice(0, 2)) {
       const g = rgba(layer);
-      assert.ok(g.a > 0 && g.a <= 0.10, `alpha ${g.a}`);
+      assert.ok(g.a > 0 && g.a <= 0.12, `alpha ${g.a}`);
       assert.match(layer, /transparent \d+%\)$/);
     }
   });
@@ -382,6 +446,36 @@ describe('BG-CON text contrast on the patterned page background', () => {
       assert.ok(contrast(hex(rootVars[varName]), hex(rootVars['--surface'])) >= MIN_CONTRAST);
     });
   }
+
+  // Link colour. On the strict worst case above (both glows at full strength on one spot) it is 4.41:1 with the
+  // bakery background (4.49:1 with the old one), but the glows sit in opposite corners and only meet, faintly,
+  // on small screens (BG-CON-E-02), so the real darkest spot is the honey corner over a pattern line.
+  test(`BG-CON-P-03 link colour (--accent-dark) is at least ${MIN_CONTRAST}:1 on the darkest real spot of the background`, () => {
+    const { ratio, at } = realWorst(hex(rootVars['--accent-dark']));
+    assert.ok(ratio >= MIN_CONTRAST, `--accent-dark ${rootVars['--accent-dark']} = ${ratio.toFixed(2)}:1 at ${at}`);
+  });
+  test(`BG-CON-B-03 link colour (--accent-dark) is also at least ${MIN_CONTRAST}:1 on plain --bg and on white cards`, () => {
+    assert.ok(contrast(hex(rootVars['--accent-dark']), hex(rootVars['--bg'])) >= MIN_CONTRAST);
+    assert.ok(contrast(hex(rootVars['--accent-dark']), hex(rootVars['--surface'])) >= MIN_CONTRAST);
+  });
+
+  test('BG-CON-E-02 where the glows meet (small screens) they are weaker than the honey glow alone in its corner (320–1920 px wide, 600–3000 px tall)', () => {
+    const under = over(hex(rootVars['--bg']), hex(COCOA), 0.14);
+    const honeyCorner = lum(over(under, glowLayers[0].rgb, 0.12));
+    let overlaps = 0;
+    for (const [w, h] of SIZES) {
+      for (let x = 0; x <= w; x += w / 60) for (let y = 0; y <= h; y += h / 60) {
+        const [a0, a1] = glowLayers.map((g) => g.alphaAt(x, y, w, h));
+        if (a0 && a1) overlaps++;
+        const c = over(over(under, glowLayers[1].rgb, a1), glowLayers[0].rgb, a0);
+        assert.ok(lum(c) >= honeyCorner, `darker than the honey corner at ${Math.round(x)},${Math.round(y)} on ${w}×${h}`);
+      }
+    }
+    assert.ok(overlaps > 0, 'the sample grid does reach the overlap on a 320×600 page');
+    // Sanity: each glow is at full strength in its own corner.
+    assert.equal(glowLayers[0].alphaAt(1280, 0, 1280, 900), 0.12);
+    assert.equal(glowLayers[1].alphaAt(0, 900, 1280, 900), 0.06);
+  });
 
   test('BG-CON-E-01 the worst-case background really is darker than --bg (the calculation uses all layers)', () => {
     const bg = hex(rootVars['--bg']);

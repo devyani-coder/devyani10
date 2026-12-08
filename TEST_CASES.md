@@ -270,14 +270,14 @@ Use a **local** server with a throwaway database outside `data/` (set `DB_FILE` 
 
 ## Site background (pattern and glows on every page)
 
-The cream background has a faint tiled line drawing (`public/images/pattern.svg`) with a pink glow top-right and a warm glow bottom-left; the header is see-through white with a blur. Use a local server (`npm start`) with a throwaway database, never the live site's data. Automated checks: `test/background.test.js`.
+The cream background has a faint tiled drawing of bakery items in cocoa brown (`public/images/pattern.svg`, 280 px tile: cupcake, croissant, rolling pin, wheat, whisk, cake on a stand, sprinkles) with a honey glow top-right and a soft rose glow bottom-left; the header is see-through white with a blur. Use a local server (`npm start`) with a throwaway database, never the live site's data. Automated checks: `test/background.test.js`.
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
-| BG-01 | Desktop look | At 1280 px open `/`, `/specials.html`, `/order.html`, `/about.html`, `/faq.html` | Pattern is faint (cake slices, cherries, whisks, sparkles); no visible seams between tiles; cards and panels are plain white; text easy to read | |
+| BG-01 | Desktop look | At 1280 px open `/`, `/specials.html`, `/order.html`, `/about.html`, `/faq.html` | Pattern is faint and warm brown (cupcakes, croissants, rolling pins with both handles, wheat, whisks, cakes on stands, sprinkles); no visible seams between tiles and no item cut off at a tile edge; cards and panels are plain white; text easy to read | |
 | BG-02 | Header while scrolling | Scroll down a long page (`/`, `/faq.html`) and open the ☰ menu | Header stays on top, nearly white, the pattern only softly blurred behind it; menu panel is solid white and opens under the ☰ in the same place as before | |
 | BG-03 | Phone | At 375 px and 320 px open the same pages; open the ☰ menu | Pattern same size (not stretched); no sideways scrolling; the menu panel spans the screen under the header as before | |
-| BG-04 | Grey text | Look at the grey text on the background: the line under each heading, "Orders need at least 2 days' notice.", step labels on `/track.html` | Clearly readable everywhere, including over a pattern line or in the pink corner | |
+| BG-04 | Grey text | Look at the grey text on the background: the line under each heading, "Orders need at least 2 days' notice.", step labels on `/track.html` | Clearly readable everywhere, including over a pattern line or in the honey (top-right) corner; links stay clearly readable there too | |
 | BG-05 | Dark-mode browser | Turn on the OS dark mode (and in Chrome, also `chrome://flags` → Auto Dark Mode for Web Contents) and reload `/` | Site stays light (cream with dark text), or is darkened by the browser as a whole; never light text on the light pattern | |
 | BG-06 | Slow connection | DevTools → Network → "Slow 3G", disable cache, reload `/` | Cream colour shows at once; the pattern appears a moment later; nothing jumps; text readable before the pattern loads | |
 | BG-07 | Pattern missing | DevTools → Network → block `/images/pattern.svg`, reload | Plain cream background with the two glows; no broken-image icon; no console error other than the blocked request | |
@@ -285,6 +285,23 @@ The cream background has a faint tiled line drawing (`public/images/pattern.svg`
 | BG-09 | Short page | Open `/track.html` (nothing looked up) and `/admin/customers` with no customers on a tall screen | Background fills the whole window down to the footer; no white band at the bottom | |
 | BG-10 | Pattern file alone | Open `/images/pattern.svg` directly | Shows the faint drawings on a transparent background; nothing runs, no requests to other sites | |
 | BG-11 | Print | Print preview of `/confirmation.html?ref=…` | Readable; background graphics off by default (browser setting) | |
+| BG-12 | Bakery look | At 1280 px and 1920 px look at `/` and `/faq.html` from normal viewing distance | Reads as a warm bakery background (brown drawings, honey glow), not busy; drawings don't compete with the cake photos or headings; the rose glow bottom-left is barely visible | |
+| BG-13 | Small phone corner | At 320 px open `/track.html` (short page) | The two glows may meet in the middle but stay faint; grey text and links readable everywhere | |
+
+## Cake photo sizes (menu and special occasions)
+
+Photos sit in a fixed-shape box: 4:3 on wider screens, 16:10 at 480 px and below; cards are at least 200 px wide (four across on a wide screen). The starter photos are mixed shapes (Red Velvet and Salted Caramel are tall, Carrot & Walnut and Lemon Drizzle wide, the others square). Automated checks: `test/cake-photos.test.js`.
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| PH-01 | Desktop: four across, even | At 1280 px open `/` | Four cards per row; every photo the same size (about 227×170 px in DevTools); Red Velvet and Salted Caramel no taller than the rest; the "Order this cake" buttons of a row line up | |
+| PH-02 | Photos cropped, not squashed | At 1280 px look closely at Red Velvet, Salted Caramel and Lemon Drizzle | Each photo fills its box and is cropped at the edges; nothing stretched or squashed; no grey or blank strip in the box | |
+| PH-03 | Medium widths | Resize the window slowly from 1280 px to 500 px | Four, then three (below ~886 px), then two cards per row; photos shrink together and stay the same shape; no sideways scrolling | |
+| PH-04 | Phone | At 375 px and 320 px open `/` | One card per row; photos wider than tall (16:10, about 341×213 at 375 px), clearly shorter than before; no sideways scrolling | |
+| PH-05 | Between 450 and 480 px | At 460 px open `/` | Two cards per row, photos 16:10 and the same size; text and buttons fit inside the cards | |
+| PH-06 | Specials | At 1280 px and 375 px open `/specials.html` | Special cakes use the same card and photo size as the menu; the occasion emoji placeholder sits centred in the same-shaped box and isn't cut off (smaller on the phone) | |
+| PH-07 | Placeholder on the menu | In `/admin/cakes` add a cake, then open `/` at 1280 px and 375 px | The 🎂 box is the same size as the photos next to it, emoji centred and fully visible | |
+| PH-08 | Slow photos | DevTools → Network → "Slow 3G", disable cache, reload `/` | Cards keep their size while photos load (no jumping as each photo arrives) | |
 
 ## General
 
@@ -292,4 +309,4 @@ The cream background has a faint tiled line drawing (`public/images/pattern.svg`
 |---|---|---|---|---|
 | G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
 | G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
-| G-03 | Automated tests | Run `npm test` | All tests pass (2140 at the time of writing: 2139 pass, 1 todo for open bug ACC-BUG-03) | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (2162 at the time of writing: 2161 pass, 1 todo for open bug ACC-BUG-03) | |

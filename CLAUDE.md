@@ -31,7 +31,7 @@ All limits and prices below come from `src/config.js`; change them there, not in
 ### 0d. FAQs and policy pages
 - `/faq.html`: 11 questions and answers in folding sections. Numbers (notice, max days, sizes, delivery fee, message length) are filled in from `GET /api/menu`, so they follow `src/config.js`.
 - `/privacy.html`, `/terms.html`, `/refunds.html`: static text written from how the site actually works (data collected, one login cookie, pay on pickup/delivery, special-cake window, allergens). They are **drafts for the owner to review**; the 24-hour change/cancel and quality-complaint windows in the refunds page are suggestions, not settled shop policy. Update "Last updated" when the text changes, and keep them in line with the code.
-- **Background (every page, incl. admin):** cream `--bg` with a faint tiled line-drawing pattern (`public/images/pattern.svg`: cake slice, cherry, whisk, sparkles at ~12% opacity) and soft blush/warm glows in the corners, set on `body` at the end of `public/styles.css`. Panels and cards stay white for contrast; the sticky header is 92% white with a slight blur. Keep the pattern faint if you change it.
+- **Background (every page, incl. admin):** a warm bakery look: cream `--bg` with a faint tiled pattern of hand-drawn bakery items (`public/images/pattern.svg`, 280px tile: cupcake, croissant, rolling pin, wheat, whisk, cake on a stand, in cocoa brown at ~14% opacity) and a honey glow top-right and soft rose glow bottom-left, set on `body` at the end of `public/styles.css`. Panels and cards stay white for contrast; the sticky header is 92% white with a slight blur. Keep the pattern faint if you change it.
 - The body is a flex column so the footer stays at the bottom of short pages. The menu and specials pages keep their "Orders need at least N days' notice." line as `<p class="lead-note" id="footer">`.
 
 ### 0a. About us (`/about.html`) and Contact us (`/contact.html`)
@@ -40,7 +40,7 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - **Contact us:** one card per filled-in detail in `SHOP_INFO.contact`: phone (call link), WhatsApp (opens `wa.me` chat), Instagram (handle without @), email, address, opening hours. Empty or malformed values are left out on the server (`contactRows` in `src/app.js`), so a typo never becomes a broken link; with none filled in the page says "We're adding our contact details soon." All contact values currently ship empty.
 
 ### 1. Menu (`/`)
-- Shows every regular cake (`occasion` is NULL) with `available = 1`, in id order: name, description, photo at 4:3 (or 🎂 placeholder when `image_url` is null), "From ₹X" (6" price).
+- Shows every regular cake (`occasion` is NULL) with `available = 1`, in id order, in cards at least 200px wide (four across on a wide screen; specials use the same cards): name, description, photo at 4:3 (16:10 on phones; `.cake-photo` has `overflow: hidden` so every photo keeps that shape) (or 🎂 placeholder when `image_url` is null), "From ₹X" (6" price).
 - If the cake has a recipe, a folded "Short recipe" section shows it (one step per line).
 - Six starter cakes are seeded on first run: Classic Chocolate ₹850, Vanilla Berry ₹800, Red Velvet ₹950, Lemon Drizzle ₹750, Carrot & Walnut ₹900, Salted Caramel ₹990. Each has a photo in `public/images/` and a short recipe (both set in `STARTER_CAKES` in `src/config.js`).
 - Databases created before recipes existed get the `recipe` column once on startup, and the starter cakes (matched by name) get their photo and recipe at that moment only (`src/db.js`).
