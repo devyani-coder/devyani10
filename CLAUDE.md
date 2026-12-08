@@ -10,6 +10,12 @@ Keep it small and simple. Avoid adding features that weren't asked for.
 ## Features (built)
 All limits and prices below come from `src/config.js`; change them there, not in page code.
 
+### 0. Header and hamburger menu (customer pages)
+- Every customer page (menu, specials, order, confirmation, track, login) has the same sticky header: logo on the left, then the "Log in" button (or "Hi, <name>" + "Log out"; not on the login page) and a ☰ menu button.
+- The ☰ button opens a panel with **Our cakes** (`/`), **Special occasions** and **Track my order**; the current page's link has `aria-current="page"`. The bars turn into an ✕ while open. Escape, a click outside, tabbing out or choosing a link closes it (`public/js/nav.js`).
+- Under 480px wide the greeting is hidden (Log out stays) and the panel spans the screen under the header.
+- When adding a customer page, copy the header markup from an existing page and load `/js/nav.js` and `/js/account.js`.
+
 ### 1. Menu (`/`)
 - Shows every regular cake (`occasion` is NULL) with `available = 1`, in id order: name, description, photo at 4:3 (or 🎂 placeholder when `image_url` is null), "From ₹X" (6" price).
 - If the cake has a recipe, a folded "Short recipe" section shows it (one step per line).
@@ -19,7 +25,7 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - A banner above the cakes points to the next occasion whose specials can be ordered now (`/specials.html#<key>`).
 
 ### 1a. Special occasions (`/specials.html`)
-- "Special occasions" link in the header of every customer page.
+- Reached from the "Special occasions" link in the header menu.
 - Occasions in `OCCASIONS` (`src/config.js`): Christmas (25 Dec), New Year's Eve (31 Dec), Valentine's Day (14 Feb), Mother's Day (2nd Sunday of May), Father's Day (3rd Sunday of June), Thanksgiving (4th Thursday of November). Each has a key, name, emoji and blurb, and a fixed day (`month`, `day`) or an nth weekday (`month`, `weekday` 0=Sun, `nth`). Date maths in `src/occasions.js`.
 - Special cakes are cakes with `occasion` set to an occasion key. Nine are seeded from `SPECIAL_CAKES` (new databases, and once on databases made before occasions existed). They don't appear on the main menu, have no photo yet (the occasion's emoji is the placeholder), and are edited/hidden on `/admin/cakes` like any cake (marked with a "… special" badge; the occasion itself isn't editable there).
 - The page lists every occasion with specials, soonest first: emoji + name, its next date (the first on or after today + 2 days), blurb, and the cakes. If that date is within 90 days, "Order now for <date − 7> – <date>" and an "Order this cake" button; otherwise "Coming soon · orders open <date − 90>" and a disabled button.
@@ -48,13 +54,13 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - The page link is the customer's way to check their order later. It never shows email or phone.
 
 ### 3a. Track your order (`/track.html`)
-- "Track my order" link in the header of the menu and confirmation pages.
+- Reached from the "Track my order" link in the header menu.
 - Customer enters the order reference or pastes the whole confirmation link; the page takes the first UUID in it (lowercased) and calls `GET /api/orders/:ref`.
 - Shows a status headline and explanation (ready wording differs for pickup/delivery), progress steps Received → Confirmed → Ready → Completed (hidden when cancelled), and cake, size, message, date, total, reference. No name, address, email or phone.
 - `/track.html?ref=<uuid>` looks the order up on load; after a lookup the URL is set to that form so it can be bookmarked.
 
 ### 3b. Customer login (`/login.html`)
-- A "Log in" button in the header of the menu, order, confirmation and track pages opens `/login.html?next=<this page>`. Logged in, the header shows "Hi, <name>" and a "Log out" button.
+- A "Log in" button in the header of the menu, specials, order, confirmation and track pages opens `/login.html?next=<this page>`. Logged in, the header shows "Hi, <name>" and a "Log out" button.
 - Logging in is optional; guests order exactly as before.
 - **Create account:** name (required, max 100), username (3–30 characters, letters, numbers, `. _ -`, starts with a letter or number, saved lowercase, unique), password (8–100 characters, at least one letter and one number, not the same as the username). Rules live in `src/customers.js`.
 - **Log in:** the username and password are first checked against the sign-up rules (username 3–30 characters, letters, numbers, `. _ -`, starting with a letter or number; password 8–100 characters with a letter and a number), each with its own message next to the field (`validateLogin` in `src/customers.js`, repeated in `public/js/login.js` so the form shows them without sending). These only repeat the public rules and don't count as wrong passwords. Then a wrong username or password both say "Username or password is incorrect." After 5 wrong passwords in a row a username is locked for 15 minutes (`MAX_LOGIN_ATTEMPTS`, `LOCKOUT_MINUTES` in `src/config.js`; counted in memory, so a restart clears it).
@@ -113,7 +119,7 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - `src/customers.js`: customer account rules and password hashing
 - `src/occasions.js`: special occasion dates (next occurrence, order window) and the special-cake date rule
 - `src/app.js`: `createApp({ db, adminPassword, now })`, all routes
-- `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`, `track.html` (order status lookup), `specials.html` (special occasions), `login.html` + `js/login.js` (customer login and sign-up), `js/account.js` (header Log in button); `images/` holds the cake photos
+- `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`, `track.html` (order status lookup), `specials.html` (special occasions), `login.html` + `js/login.js` (customer login and sign-up), `js/account.js` (header Log in button), `js/nav.js` (header hamburger menu); `images/` holds the cake photos
 - `views/admin.html`: owner's orders page, served only at `/admin` behind HTTP Basic auth
 - `views/admin-cakes.html`: owner's cakes page, served only at `/admin/cakes` behind the same login
 - `views/admin-customers.html`: owner's customers page, served only at `/admin/customers` behind the same login

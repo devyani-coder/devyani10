@@ -54,7 +54,7 @@ Prices assume the starter settings in `src/config.js`.
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
-| T-01 | Header link | On `/` and on a confirmation page, click "Track my order" at the top right | `/track.html` opens with an empty box; on that page the header link is shown as the current page | |
+| T-01 | Header link | On `/` and on a confirmation page, open the ☰ menu at the top right and click "Track my order" | `/track.html` opens with an empty box; on that page "Track my order" in the menu is marked as the current page | |
 | T-02 | Link in the confirmation hint | On a confirmation page, click "Track my order" in the grey hint under the reference | `/track.html` opens | |
 | T-03 | Look up by reference | Copy the reference from a confirmation page, paste it, click Check status | "Order received", progress bar with "Received" highlighted, cake, size, message, date, total, reference; address bar changes to `/track.html?ref=<reference>` | |
 | T-04 | Paste the whole link | Paste the full confirmation link (`http://localhost:3000/confirmation.html?ref=…`) and press Enter | Same result as T-03 | |
@@ -73,7 +73,7 @@ Use a made-up username such as `testcake1`. Accounts are kept in the same databa
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
-| L-01 | Log in button | Open `/`, `/order.html`, a confirmation page and `/track.html` while logged out | Each header shows a "Log in" button on the right | |
+| L-01 | Log in button | Open `/`, `/order.html`, a confirmation page, `/track.html` and `/specials.html` while logged out | Each header shows a "Log in" button on the right, just left of the ☰ menu button (not inside the menu) | |
 | L-02 | Sign up from the order form | Open `/order.html?cake=3`, click Log in, fill "Create an account" (name, username, password like `cake1234x`) → Create account | Back on the order form with the same cake chosen; header shows "Hi, <name>" and "Log out"; the Name box is filled in | |
 | L-03 | Sign-up errors | Click Create account with everything empty; then try username `a`, password `short` | A message under each field; nothing else changes | |
 | L-04 | Username taken | Sign up again with the same username in capitals (`TESTCAKE1`) | "That username is already taken. Please choose another, or log in." | |
@@ -88,7 +88,7 @@ Use a made-up username such as `testcake1`. Accounts are kept in the same databa
 | L-13 | Cookie settings | After logging in, open DevTools → Application → Cookies | `cake_session` is HttpOnly, SameSite Lax, expires in 30 days; on the live (https) site it is also Secure | |
 | L-14 | Name with HTML | Sign up with name `<b>Asha</b>` | Header shows `Hi, <b>Asha</b>` as plain text, not bold | |
 | L-15 | Guests still order | In a private window (not logged in), place an order | Works exactly as before; no login asked for | |
-| L-16 | Phone width | Open `/order.html` at 375 px wide, logged in and logged out | Header items wrap neatly; no sideways scrolling | |
+| L-16 | Phone width | Open `/order.html` at 375 px wide, logged in and logged out | Header stays on one line (logo, Log in / Log out, ☰); logged in, "Hi, <name>" is hidden under 480 px; no sideways scrolling | |
 | L-17 | Login: rule hints before sending | On the **Log in** form type username `asha@` and password `cake1`, click Log in | Under Username: "Usernames only use letters, numbers, dots, dashes and underscores, and start with a letter or number."; under Password: "Passwords are 8–100 characters long."; DevTools → Network shows **no** request to `/api/account/login` | |
 | L-18 | Login: empty form | Click Log in with both boxes empty | "Please enter your username." and "Please enter your password." under the boxes; no request sent | |
 | L-19 | Login: no number in password | Username of a real account, password `cakecake` | "Passwords contain at least one letter and one number." under Password; no request sent | |
@@ -103,7 +103,7 @@ Dates below assume today is 8 December 2026; on other days, use the dates the pa
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
-| SP-01 | Header link | On `/`, `/order.html`, a confirmation page, `/track.html` and `/login.html` click "Special occasions" | `/specials.html` opens; there the "Special occasions" link is marked as the current page | |
+| SP-01 | Header link | On `/`, `/order.html`, a confirmation page, `/track.html` and `/login.html` open the ☰ menu and click "Special occasions" | `/specials.html` opens; there the "Special occasions" link in the menu is marked as the current page | |
 | SP-02 | Sections in date order | Open `/specials.html` | Christmas, New Year's Eve, Valentine's Day, Mother's Day, Father's Day, Thanksgiving, each with emoji heading, full date (e.g. "Friday, 25 December 2026") and blurb | |
 | SP-03 | Orderable occasion | Look at Christmas | Green "Order now for 18 December – 25 December"; cards tagged "New launch" with 🎄 as the photo, "From ₹1,100", and an "Order this cake" button | |
 | SP-04 | Coming soon | Look at Mother's Day | Grey "Coming soon · orders open Monday, 8 February 2027"; cards tagged "Coming soon" with a grey, non-clickable "Coming soon" button | |
@@ -172,10 +172,37 @@ Dates below assume today is 8 December 2026; on other days, use the dates the pa
 | U-09 | Nothing private shown | Look at the page and at `/api/admin/customers` in the browser | No passwords, hashes, email or phone anywhere | |
 | U-10 | Narrow screen | Open Customers on a phone or a narrow window | Table scrolls sideways inside its box; page does not overflow | |
 
+## Header menu (☰ on every customer page)
+
+Pages: `/`, `/specials.html`, `/track.html`, `/order.html`, a confirmation page, `/login.html`. Automated checks: `test/nav.test.js`.
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| H-01 | Open and close with the mouse | Click ☰, then click it again | Opens a panel with Our cakes, Special occasions, Track my order; the bars turn into an X; the second click closes it and the X turns back into ☰ | |
+| H-02 | Links work | Open the menu and click each link in turn (on every page) | Goes to `/`, `/specials.html`, `/track.html`; the menu is closed on the new page | |
+| H-03 | Current page | Open the menu on `/`, `/specials.html` and `/track.html` | The page you are on has a pink bar on the left of its link; on the order, confirmation and login pages no link is marked | |
+| H-04 | Click outside | Open the menu, click anywhere on the page outside it (also on plain text) | The menu closes as soon as the mouse button goes down; nothing else happens | |
+| H-05 | Keyboard: open | Reload, press Tab until ☰ has a focus ring, press Enter (then repeat with Space) | Menu opens; the focus ring is on "Our cakes" | |
+| H-06 | Keyboard: move and choose | With the menu open, Tab / Shift+Tab through the links, press Enter on "Track my order" | Focus goes Our cakes → Special occasions → Track my order with a visible highlight; Enter opens `/track.html` | |
+| H-07 | Keyboard: Escape | Open the menu with the keyboard, Tab to "Special occasions", press Escape | Menu closes; the focus ring is back on ☰ | |
+| H-08 | Keyboard: Tab out | Open the menu, Tab past "Track my order" | Menu closes; focus moves to the first thing on the page (not lost, not inside the hidden menu) | |
+| H-09 | Keyboard: closed menu is skipped | With the menu closed, Tab from ☰ | Focus goes to the page content, never to an invisible menu link | |
+| H-10 | Screen reader: button | With NVDA (Windows) or VoiceOver (Mac/iPhone) move to ☰ | Reads "Open menu, button, collapsed" (wording varies); after opening, "Close menu, button, expanded" | |
+| H-11 | Screen reader: landmark and links | Open the landmarks list (NVDA: Insert+F7 → Landmarks; VoiceOver: rotor) | A "Main" navigation landmark; inside it a list of 3 links; on `/` "Our cakes" is read as "current page" | |
+| H-12 | Screen reader: closed menu hidden | With the menu closed, read the whole page with the down arrow | The three menu links are not read until the menu is opened | |
+| H-13 | Logged in | Log in, then open the menu on `/` at desktop width and at 375 px | Desktop: "Hi, <name>", Log out and ☰ on one line; phone: greeting hidden, Log out and ☰ still fit; the menu opens over the page, full width under the header on the phone | |
+| H-14 | Phones | At 375 px and 320 px wide, open the menu on every page | No sideways scrolling; the panel fits inside the screen with a small margin; links are easy to tap | |
+| H-15 | Real phone tap outside | On a real iPhone (Safari) and an Android phone, open the menu and tap plain page text outside it; then open it again and tap a menu link | The tap outside closes the menu. Tapping a link opens that page. nav.js now closes on `pointerdown`, which iPhone Safari sends for taps on plain text; this still needs checking on a real iPhone | |
+| H-16 | Sticky header | Scroll down a long page (`/` or `/specials.html`) | The header stays at the top; the menu can be opened from there and is drawn above the cake cards | |
+| H-17 | Jump to a section (NAV-BUG-01) | On `/specials.html`, type `#valentines` at the end of the address and press Enter | The "Valentine's Day" heading shows just below the header, not hidden under it | |
+| H-18 | Reduced motion | Turn on reduced motion (Windows: Settings → Accessibility → Visual effects → Animation effects off), open and close the menu | It opens and closes instantly, no slide or fade | |
+| H-19 | Zoom 200% | Zoom the browser to 200% on `/order.html` | The header still fits; the menu opens and all links can be reached | |
+| H-20 | Old link gone | Open `/order.html` | No "← Back to menu" link in the header; "Our cakes" in the menu goes back to the menu | |
+
 ## General
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
 | G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
 | G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
-| G-03 | Automated tests | Run `npm test` | All tests pass (1213 at the time of writing: 1212 pass, 1 todo for open bug ACC-BUG-03) | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (1340 at the time of writing: 1339 pass, 1 todo for open bug ACC-BUG-03) | |

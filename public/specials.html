@@ -8,7 +8,20 @@
 </head>
 <body>
   <header class="site-header">
-    <div class="inner"><a class="logo" href="/">🎂 Cake <span>Shop</span></a><a href="/specials.html" aria-current="page">Special occasions</a><a href="/track.html">Track my order</a><a class="button small" id="account-link" href="/login.html">Log in</a></div>
+    <div class="inner">
+      <a class="logo" href="/">🎂 Cake <span>Shop</span></a>
+      <a class="button small" id="account-link" href="/login.html">Log in</a>
+      <nav class="site-nav" aria-label="Main">
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Open menu">
+          <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+        </button>
+        <ul class="menu-panel" id="site-menu">
+          <li><a href="/">Our cakes</a></li>
+          <li><a href="/specials.html" aria-current="page">Special occasions</a></li>
+          <li><a href="/track.html">Track my order</a></li>
+        </ul>
+      </nav>
+    </div>
   </header>
 
   <main>
@@ -85,5 +98,6 @@
       status.textContent = 'Sorry, the specials could not be loaded. Please refresh the page.';
     }
   </script>
+  <script type="module" src="/js/nav.js"></script>
 </body>
 </html>
