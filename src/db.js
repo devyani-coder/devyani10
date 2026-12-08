@@ -8,6 +8,14 @@ import { STARTER_CAKES, SPECIAL_CAKES } from './config.js';
 export const RETIRED_PICTURE_REPLACEMENTS = {
   '/images/christmas-plum-cake.svg': '/images/christmas-plum-cake.jpeg',
   '/images/chocolate-yule-log.svg': '/images/chocolate-yule-log.jpeg',
+  // Drawings briefly used for the other specials (never deployed, but local databases picked them up).
+  '/images/midnight-sparkle-cake.svg': '/images/midnight-sparkle-cake.jpeg',
+  '/images/red-velvet-heart.svg': '/images/red-velvet-heart.jpeg',
+  '/images/strawberry-love-cake.svg': '/images/strawberry-love-cake.jpeg',
+  '/images/rose-pistachio-cake.svg': '/images/rose-pistachio-cake.jpeg',
+  '/images/coffee-walnut-cake.svg': '/images/coffee-walnut-cake.jpeg',
+  '/images/pumpkin-spice-cake.svg': '/images/pumpkin-spice-cake.jpeg',
+  '/images/pecan-caramel-cake.svg': '/images/pecan-caramel-cake.jpeg',
 };
 export const RETIRED_PICTURES = Object.keys(RETIRED_PICTURE_REPLACEMENTS);
 
@@ -78,7 +86,21 @@ const SCHEMA = `
 /** Opens (and if needed creates + seeds) the database. Pass ':memory:' for tests. */
 export function openDb(file) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
-  const db = new DatabaseSync(file);
+  // Wait up to 5 s for a lock instead of failing at once: startup writes (picture fill), and two
+  // servers on the same file (e.g. two dev servers restarting together) would otherwise collide.
+  const db = new DatabaseSync(file, { timeout: 5000 });
+  try {
+    setUp(db);
+  } catch (err) {
+    // E.g. still locked after 5 s: close, so a failed open doesn't keep the file open (DBL-BUG-02).
+    if (db.isOpen) db.close();
+    throw err;
+  }
+  return db;
+}
+
+/** Schema, one-time upgrades of older databases, seeding and the special-cake picture fill. */
+function setUp(db) {
   db.exec(SCHEMA);
 
   // Databases made before recipes existed: add the column once, and give the starter cakes
@@ -133,15 +155,24 @@ export function openDb(file) {
     }
   }
 
-  const { n } = db.prepare('SELECT COUNT(*) AS n FROM cakes').get();
-  if (n === 0) {
-    const insert = db.prepare(
-      'INSERT INTO cakes (name, description, flavour, base_price_cents, image_url, recipe) VALUES (?, ?, ?, ?, ?, ?)',
-    );
-    for (const c of STARTER_CAKES) {
-      insert.run(c.name, c.description, c.flavour, c.basePriceCents, c.imageUrl, c.recipe);
+  // Count and seed in one write transaction, so a second server starting on the same file can't
+  // see an empty table, wait for the first one's lock and then seed a second copy (DBL-BUG-01).
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const { n } = db.prepare('SELECT COUNT(*) AS n FROM cakes').get();
+    if (n === 0) {
+      const insert = db.prepare(
+        'INSERT INTO cakes (name, description, flavour, base_price_cents, image_url, recipe) VALUES (?, ?, ?, ?, ?, ?)',
+      );
+      for (const c of STARTER_CAKES) {
+        insert.run(c.name, c.description, c.flavour, c.basePriceCents, c.imageUrl, c.recipe);
+      }
+      for (const c of SPECIAL_CAKES) insertSpecial(c);
     }
-    for (const c of SPECIAL_CAKES) insertSpecial(c);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
   }
 
   // Special cakes made before they had pictures get theirs (matched by name, only while still empty
@@ -155,5 +186,4 @@ export function openDb(file) {
   // match missed it) gets that picture's replacement, so no card is left with a broken image.
   const swapRetired = db.prepare('UPDATE cakes SET image_url = ? WHERE image_url = ? AND occasion IS NOT NULL');
   for (const [oldUrl, newUrl] of Object.entries(RETIRED_PICTURE_REPLACEMENTS)) swapRetired.run(newUrl, oldUrl);
-  return db;
 }

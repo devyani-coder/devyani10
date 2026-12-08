@@ -4,7 +4,7 @@
 // server, no browser, no database. Case IDs match docs/test-reports/2026-12-08-cake-photos-bakery-background.md.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { STARTER_CAKES, SPECIAL_CAKES } from '../src/config.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
@@ -202,19 +202,26 @@ describe('PH-IMG the starter photos', () => {
       const { w, h } = jpegSize(readFileSync(new URL(`../public/images/${f}`, import.meta.url)));
       shapes[f] = w > h ? 'landscape' : w < h ? 'portrait' : 'square';
     }
-    // Six starter photos plus the owner's photos of two Christmas specials (plum cake cropped to 4:3, yule log square).
-    assert.equal(Object.keys(shapes).length, 8);
+    // Six starter photos plus a photo for each of the nine specials (the owner's plum cake cropped to 4:3 and
+    // square yule log; since 2026-12-09 seven Wikimedia Commons photos cropped to 4:3, all landscape).
+    assert.equal(Object.keys(shapes).length, STARTER_CAKES.length + SPECIAL_CAKES.length);
     assert.equal(shapes['red-velvet.jpeg'], 'portrait');
     assert.equal(shapes['christmas-plum-cake.jpeg'], 'landscape');
     assert.equal(shapes['chocolate-yule-log.jpeg'], 'square');
-    const starters = Object.entries(shapes).filter(([f]) => !['christmas-plum-cake.jpeg', 'chocolate-yule-log.jpeg'].includes(f));
+    const specialFiles = SPECIAL_CAKES.map((c) => c.imageUrl.replace('/images/', ''));
+    for (const f of specialFiles.filter((x) => x !== 'chocolate-yule-log.jpeg')) assert.equal(shapes[f], 'landscape', f);
+    const starters = Object.entries(shapes).filter(([f]) => !specialFiles.includes(f));
     assert.deepEqual(new Set(starters.map(([, s]) => s)), new Set(['portrait', 'square', 'landscape']));
   });
 
   test('PH-E-04 every .jpeg in public/images is used by exactly one starter or special cake, and every cake photo exists', () => {
     const files = readdirSync(new URL('../public/images/', import.meta.url)).filter((x) => x.endsWith('.jpeg')).sort();
-    const used = [...STARTER_CAKES, ...SPECIAL_CAKES].map((c) => c.imageUrl).filter(Boolean).map((u) => u.replace('/images/', '')).sort();
+    // Every cake picture is a JPEG photo (since 2026-12-09 also the seven specials that briefly had SVG drawings).
+    const urls = [...STARTER_CAKES, ...SPECIAL_CAKES].map((c) => c.imageUrl).filter(Boolean);
+    assert.deepEqual(urls.filter((u) => !u.endsWith('.jpeg')), []);
+    const used = urls.map((u) => u.replace('/images/', '')).sort();
     assert.deepEqual(files, used);
+    for (const u of urls) assert.ok(existsSync(new URL(`../public${u}`, import.meta.url)), u);
   });
 
   test('PH-E-02 between 450px and 480px wide there are two cards per row, still all 16:10 and at least 200px wide', () => {

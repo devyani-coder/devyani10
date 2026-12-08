@@ -305,11 +305,11 @@ Photos sit in a fixed-shape box: 4:3 on wider screens, 16:10 at 480 px and below
 
 ## Special cake pictures (Christmas Plum Cake, Chocolate Yule Log)
 
-The two Christmas specials show the owner's photos (`/images/christmas-plum-cake.jpeg`, cropped to 4:3 from the original portrait photo, and `/images/chocolate-yule-log.jpeg`, square); the other seven specials keep their occasion emoji. These replaced the earlier SVG drawings, which are deleted; on startup a special still pointing at a drawing gets its photo: first by its name, then (for a renamed special) by the drawing's path via `RETIRED_PICTURE_REPLACEMENTS` in `src/db.js`. Automated checks: `test/special-pictures.test.js` and the SPIC-PG cases in `test/specials.test.js`.
+The two Christmas specials show the owner's photos (`/images/christmas-plum-cake.jpeg`, cropped to 4:3 from the original portrait photo, and `/images/chocolate-yule-log.jpeg`, square); the other seven have photos from Wikimedia Commons (next section). These replaced the earlier SVG drawings, which are deleted; on startup a special still pointing at a drawing gets its photo: first by its name, then (for a renamed special) by the drawing's path via `RETIRED_PICTURE_REPLACEMENTS` in `src/db.js`. Automated checks: `test/special-pictures.test.js` and the SPIC-PG cases in `test/specials.test.js`.
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
-| SPIC-01 | Photos on the specials page | At 1280 px open `/specials.html` | Under 🎄 Christmas, Plum Cake and Yule Log show their photos, filling the box like the menu photos (no blank bands, nothing squashed); the other occasions show their emoji in the same-sized box | |
+| SPIC-01 | Photos on the specials page | At 1280 px open `/specials.html` | Under 🎄 Christmas, Plum Cake and Yule Log show their photos, filling the box like the menu photos (no blank bands, nothing squashed); the other occasions show their photos in the same-sized box (SPH-01) | |
 | SPIC-02 | Phone | At 375 px and 320 px open `/specials.html` | Photos shown at 16:10; the plum cake still recognisable after the extra top/bottom crop; the square yule log cropped evenly at top and bottom with the log itself not cut off; no sideways scrolling | |
 | SPIC-03 | Look and feel | Compare the two photos with the starter photos on `/` | Similar sharpness and colour; the plum cake (335 px wide, the smallest photo) not visibly blurry on a high-resolution screen; text in the card readable | |
 | SPIC-04 | Plum cake crop | Open `/images/christmas-plum-cake.jpeg` next to the original `christmas plum cake.jpeg` in the project root | The whole cake is inside the crop (top and bottom not cut off); nothing squashed | |
@@ -321,10 +321,29 @@ The two Christmas specials show the owner's photos (`/images/christmas-plum-cake
 | SPIC-10 | Old drawing links | Open `/images/christmas-plum-cake.svg` and `/images/chocolate-yule-log.svg` | "Not found." (404); nothing on the site links to them | |
 | SPIC-11 | After deploy | On the live site after the deploy, hard-reload `/specials.html` | The photos appear (not the old drawings, not broken images) | |
 
+## Special-occasion photos (the other seven specials)
+
+Midnight Sparkle Cake, Red Velvet Heart, Strawberry Love Cake, Rose & Pistachio Cake, Coffee Walnut Cake, Pumpkin Spice Cake and Pecan Caramel Cake show real photos of similar cakes from Wikimedia Commons (CC0 or public domain; sources, authors and licences in `docs/image-credits.md`), saved as `/images/<name>.jpeg`, 1024×768 (4:3), camera data removed. They replaced SVG drawings that were used for a day and never deployed; a special still pointing at one of those `.svg` paths gets its photo on startup (`RETIRED_PICTURE_REPLACEMENTS` in `src/db.js`). Automated checks: `test/special-photos.test.js` (SPH-*), the SPH-PG cases in `test/specials.test.js`, and `test/db-lock.test.js` for two servers opening the database together.
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| SPH-01 | Every card has a photo | At 1280 px open `/specials.html` | All nine special cards show a photo; no occasion emoji in any photo box; each photo looks like the cake named on its card | |
+| SPH-02 | Same size as the other photos | On the same page compare the seven photos with the two Christmas photos and with the menu photos on `/` | Same box size and shape; the photo fills the box (no blank bands at the edges); nothing squashed or stretched | |
+| SPH-03 | Phone | At 375 px and 320 px open `/specials.html` | Photos shown at 16:10, cropped a little at top and bottom only; the cake itself still fully visible (check the Red Velvet Heart top and the Pumpkin Spice slice, which sit close to the edges); no sideways scrolling | |
+| SPH-04 | Sharp and quick | Zoom to 200 % (or use a phone); then DevTools → Network → "Slow 3G", disable cache, reload | Photos not visibly blurry; each is under 250 KB; cards keep their size while photos load | |
+| SPH-05 | Opened on their own | Open each `/images/<name>.jpeg` directly | The photo shows, the right way up (not rotated) | |
+| SPH-06 | Screen reader | Use Narrator (or inspect the `<img>`) on each special card | Each picture is read as the cake name, e.g. "Rose & Pistachio Cake" | |
+| SPH-07 | Photo matches the description | Read each card's description next to its photo | The owner is happy that each photo is a fair picture of what they will bake (e.g. Red Velvet Heart's photo is a round cake, Midnight Sparkle's has no gold shimmer); otherwise swap in another photo or the shop's own | |
+| SPH-08 | Credits | Open `docs/image-credits.md` and follow each Wikimedia Commons link | Each link opens the same photo, with the licence shown there being CC0 or public domain | |
+| SPH-09 | Database from the drawing days | Copy a database made while the drawings were used (specials' `image_url` ending `.svg`) to a temp folder, set `DB_FILE` to it, `npm start`, open `/specials.html` | All nine specials show photos (no broken image), also one the owner had renamed; a special the owner gave its own picture keeps it; a second restart changes nothing | |
+| SPH-10 | Old drawing links | Open `/images/red-velvet-heart.svg` (and any other `/images/<name>.svg` except `pattern.svg`) | "Not found." (404); nothing on the site links to them | |
+| SPH-11 | After deploy | On the live site after the deploy, hard-reload `/specials.html` | All nine photos appear; none broken | |
+| DBL-01 | Two servers on one database | With `DB_FILE` set to a temp copy, start two servers on different ports (`PORT=3005`, `PORT=3006`) at the same moment | Both start; no "database is locked" error; `/admin/cakes` shows each cake once | |
+
 ## General
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
 | G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
 | G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
-| G-03 | Automated tests | Run `npm test` | All tests pass (2203 at the time of writing: 2202 pass, 1 todo for open bug ACC-BUG-03) | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (2312 at the time of writing: 2310 pass, 2 todo for open bugs ACC-BUG-03 and DBL-BUG-03) | |

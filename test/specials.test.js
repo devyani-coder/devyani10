@@ -794,12 +794,14 @@ describe('SPC-PG public/specials.html (fake DOM, today = 8 Dec 2026)', () => {
     const cards = xmas.findAll(byClass('cake-card'));
     assert.deepEqual(cards.map((c) => c.find(byTag('H3')).textContent), ['Christmas Plum Cake', 'Chocolate Yule Log']);
     const plum = cards[0];
-    // The plum cake has its own picture (SPECIAL_CAKES imageUrl); specials without one show the occasion emoji.
+    // Every special has its own photo (SPECIAL_CAKES imageUrl; since 2026-12-09 the other seven are JPEG photos too).
+    // The emoji fallback for a special without one is SPIC-PG-E-06.
     assert.deepEqual(plum.find(byTag('IMG')).attributes,
       { src: '/images/christmas-plum-cake.jpeg', alt: 'Christmas Plum Cake', loading: 'lazy' });
     const sparkle = sectionsOf(page).find((s) => s.attributes.id === 'new-year').find(byClass('cake-card'));
-    assert.equal(textOf(sparkle, 'cake-photo'), occ('new-year').emoji);
-    assert.equal(sparkle.find(byTag('IMG')), null);
+    assert.deepEqual(sparkle.find(byTag('IMG')).attributes,
+      { src: '/images/midnight-sparkle-cake.jpeg', alt: 'Midnight Sparkle Cake', loading: 'lazy' });
+    assert.equal(textOf(sparkle, 'cake-photo'), '');
     assert.equal(textOf(plum, 'tag'), 'New launch');
     assert.equal(textOf(plum, 'price'), 'From ₹1,100');
     const link = plum.find(byTag('A'));
@@ -1264,7 +1266,8 @@ describe('SPC-OPN special orders open when the occasion is within 90 days (SPC-O
 });
 
 // ================================================================ special cakes with pictures (test cycle 2026-12-08)
-// Christmas Plum Cake and Chocolate Yule Log have an imageUrl in SPECIAL_CAKES; the other specials keep the emoji.
+// Every special has an imageUrl in SPECIAL_CAKES: the owner's two Christmas photos and, since 2026-12-09, seven
+// photos from Wikimedia Commons (they replaced short-lived SVG drawings).
 describe('SPIC-PG special cake pictures on specials.html and the main menu (fake DOM)', () => {
   const cardsByName = (page) => new Map(sectionsOf(page).flatMap((s) =>
     s.findAll(byClass('cake-card')).map((c) => [c.find(byTag('H3')).textContent, { card: c, key: s.attributes.id }])));
@@ -1286,7 +1289,50 @@ describe('SPIC-PG special cake pictures on specials.html and the main menu (fake
         assert.equal(photo.textContent, occ(c.occasion).emoji, c.name);
       }
     }
-    assert.deepEqual(SPECIAL_CAKES.filter((c) => c.imageUrl).map((c) => c.name), ['Christmas Plum Cake', 'Chocolate Yule Log']);
+    // All nine specials have a photo, so the else branch is only reached by a special without one (SPIC-PG-E-06).
+    assert.equal(SPECIAL_CAKES.filter((c) => c.imageUrl).length, SPECIAL_CAKES.length);
+  });
+
+  // SPH-PG-*: every special has a photo (test cycle 2026-12-09, docs/test-reports/2026-12-09-special-occasion-photos.md;
+  // these were SVG-PG-* while the seven had SVG drawings).
+  const occasionEmojis = OCCASIONS.map((o) => o.emoji);
+  for (const [label, when] of [['8 Dec 2026 (Christmas orderable)', at(2026, 12, 8)], ['10 Jan 2027 (Valentine\'s orderable, Christmas coming soon)', at(2027, 1, 10)]]) {
+    test(`SPH-PG-P-01 on ${label} every one of the nine cards shows exactly one picture and no emoji placeholder`, async () => {
+      const page = await renderSpecials(await menuAt(when));
+      const cards = sectionsOf(page).flatMap((s) => s.findAll(byClass('cake-card')));
+      assert.equal(cards.length, SPECIAL_CAKES.length);
+      for (const card of cards) {
+        const name = card.find(byTag('H3')).textContent;
+        const photo = card.find(byClass('cake-photo'));
+        const imgs = photo.findAll(byTag('IMG'));
+        assert.equal(imgs.length, 1, name);
+        assert.deepEqual(imgs[0].attributes, { src: SPECIAL_CAKES.find((c) => c.name === name).imageUrl, alt: name, loading: 'lazy' });
+        assert.equal(photo.textContent, '', `${name}: placeholder text in the photo box`);
+        for (const e of occasionEmojis) assert.equal(card.textContent.includes(e), false, `${name}: emoji ${e} in the card`);
+      }
+    });
+  }
+
+  test('SPH-PG-P-02 Rose & Pistachio Cake: alt text is the cake name exactly as typed, with "&" (not escaped or replaced)', async () => {
+    const { card } = cardsByName(await renderSpecials(await menuAt(at(2026, 12, 8)))).get('Rose & Pistachio Cake');
+    assert.deepEqual(card.find(byTag('IMG')).attributes, { src: '/images/rose-pistachio-cake.jpeg', alt: 'Rose & Pistachio Cake', loading: 'lazy' });
+  });
+
+  test('SPH-PG-E-03 the nine cards use nine different pictures, all JPEG photos', async () => {
+    const page = await renderSpecials(await menuAt(at(2026, 12, 8)));
+    const srcs = sectionsOf(page).flatMap((s) => s.findAll(byTag('IMG'))).map((i) => i.attributes.src);
+    assert.equal(srcs.length, SPECIAL_CAKES.length);
+    assert.equal(new Set(srcs).size, srcs.length);
+    for (const src of srcs) assert.match(src, /^\/images\/[a-z0-9-]+\.jpeg$/);
+  });
+
+  // The fallback still matters: a special the owner added or renamed before the pictures has no image_url.
+  test('SPIC-PG-E-06 a special whose picture is empty shows its occasion emoji and no <img>', async () => {
+    const { card } = cardsByName(await renderSpecials(await menuAt(at(2026, 12, 8), (db) =>
+      db.prepare('UPDATE cakes SET image_url = NULL WHERE id = ?').run(SPARKLE)))).get('Midnight Sparkle Cake');
+    const photo = card.find(byClass('cake-photo'));
+    assert.equal(photo.find(byTag('IMG')), null);
+    assert.equal(photo.textContent, occ('new-year').emoji);
   });
 
   test('SPIC-PG-P-02 the Yule Log card shows /images/chocolate-yule-log.jpeg', async () => {

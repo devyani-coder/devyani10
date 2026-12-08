@@ -21,6 +21,18 @@ const PICTURES = {
   [PLUM_NAME]: '/images/christmas-plum-cake.jpeg',
   [YULE_NAME]: '/images/chocolate-yule-log.jpeg',
 };
+// The other seven specials have Wikimedia Commons photos (2026-12-09; SPH-* cases in special-photos.test.js).
+// For a day they had SVG drawings; those paths are now retired too (SPH-RET-*).
+const OTHER_PHOTOS = {
+  'Midnight Sparkle Cake': '/images/midnight-sparkle-cake.jpeg',
+  'Red Velvet Heart': '/images/red-velvet-heart.jpeg',
+  'Strawberry Love Cake': '/images/strawberry-love-cake.jpeg',
+  'Rose & Pistachio Cake': '/images/rose-pistachio-cake.jpeg',
+  'Coffee Walnut Cake': '/images/coffee-walnut-cake.jpeg',
+  'Pumpkin Spice Cake': '/images/pumpkin-spice-cake.jpeg',
+  'Pecan Caramel Cake': '/images/pecan-caramel-cake.jpeg',
+};
+const ALL_PICTURES = { ...PICTURES, ...OTHER_PHOTOS };
 const OLD_SVGS = {
   [PLUM_NAME]: '/images/christmas-plum-cake.svg',
   [YULE_NAME]: '/images/chocolate-yule-log.svg',
@@ -65,7 +77,7 @@ function tempFile() {
 /** name -> { image_url, occasion } for every cake. */
 const pictures = (db) => db.prepare('SELECT id, name, image_url, occasion, available FROM cakes ORDER BY id').all().map((r) => ({ ...r }));
 const specialPictures = (db) => pictures(db).filter((r) => r.occasion !== null).map((r) => [r.name, r.image_url]);
-const expectedSpecials = () => SPECIAL_CAKES.map((c) => [c.name, PICTURES[c.name] ?? null]);
+const expectedSpecials = () => SPECIAL_CAKES.map((c) => [c.name, ALL_PICTURES[c.name] ?? null]);
 
 /** A database file as it was just before special pictures: made by openDb, then the specials' pictures removed. */
 function makePrePictureDb(change) {
@@ -93,17 +105,19 @@ function makePreOccasionDb(extraNames = []) {
 
 // ---------------------------------------------------------------------------------------------
 describe('SPIC-CFG config', () => {
-  test('SPIC-CFG-P-01 exactly the plum cake and the yule log have an imageUrl, each pointing to an existing JPEG photo', () => {
+  // Updated 2026-12-09: the other seven specials now have photos too, so all nine point at a JPEG.
+  test("SPIC-CFG-P-01 every special points to its JPEG photo (the two Christmas ones are the owner's); every file exists", () => {
     const withPicture = SPECIAL_CAKES.filter((c) => c.imageUrl);
-    assert.deepEqual(Object.fromEntries(withPicture.map((c) => [c.name, c.imageUrl])), PICTURES);
-    assert.deepEqual(withPicture.map((c) => c.occasion), ['christmas', 'christmas']);
+    assert.deepEqual(Object.fromEntries(withPicture.map((c) => [c.name, c.imageUrl])), ALL_PICTURES);
+    assert.deepEqual(withPicture.filter((c) => !c.imageUrl.endsWith('.jpeg')), []);
+    assert.deepEqual(SPECIAL_CAKES.filter((c) => PICTURES[c.name]).map((c) => c.occasion), ['christmas', 'christmas']);
     for (const c of withPicture) assert.ok(statSync(new URL(`../public${c.imageUrl}`, import.meta.url)).isFile(), c.imageUrl);
-    assert.equal(SPECIAL_CAKES.length - withPicture.length, 7);
+    assert.equal(withPicture.length, SPECIAL_CAKES.length);
   });
 });
 
 describe('SPIC-DB seeding a new database', () => {
-  test('SPIC-DB-P-01 a new in-memory database gives the two specials their picture and the other 7 none', () => {
+  test('SPIC-DB-P-01 a new in-memory database gives all nine specials their photo', () => {
     const db = openDb(':memory:');
     assert.deepEqual(specialPictures(db), expectedSpecials());
     assert.deepEqual(pictures(db).filter((r) => r.occasion === null).map((r) => [r.name, r.image_url]),
@@ -126,7 +140,7 @@ describe('SPIC-DB seeding a new database', () => {
 });
 
 describe('SPIC-DB start-up fill on a database made before the pictures (temp files)', () => {
-  test('SPIC-DB-P-03 the plum cake and yule log get their pictures; nothing else changes; the order is kept', () => {
+  test('SPIC-DB-P-03 all nine specials get their pictures; nothing else changes; the order is kept', () => {
     const file = makePrePictureDb();
     const raw = new DatabaseSync(file);
     const before = raw.prepare('SELECT id, name, description, flavour, base_price_cents, recipe, available, occasion FROM cakes ORDER BY id').all();
@@ -368,13 +382,15 @@ describe('SPIC-RET retired pictures are replaced on startup (temp files)', () =>
   const urlOf = (db, name, regular = false) =>
     db.prepare(`SELECT image_url FROM cakes WHERE name = ? AND occasion IS ${regular ? '' : 'NOT '}NULL`).get(name).image_url;
 
-  test('SPIC-RET-CFG-01 RETIRED_PICTURES is exactly the two old drawings and never overlaps the current imageUrls', () => {
-    assert.deepEqual([...RETIRED_PICTURES].sort(), Object.values(OLD_SVGS).sort());
+  // Updated 2026-12-09: the seven short-lived SVG drawings were retired too (each mapped in SPH-RET-*).
+  test('SPIC-RET-CFG-01 RETIRED_PICTURES is exactly the nine old drawings and never overlaps the current imageUrls', () => {
+    assert.deepEqual([...RETIRED_PICTURES].sort(),
+      [...Object.values(OLD_SVGS), ...Object.values(OTHER_PHOTOS).map((u) => u.replace(/\.jpeg$/, '.svg'))].sort());
     const current = new Set([...SPECIAL_CAKES, ...STARTER_CAKES].map((c) => c.imageUrl).filter(Boolean));
     assert.deepEqual(RETIRED_PICTURES.filter((p) => current.has(p)), []);
   });
 
-  test('SPIC-RET-P-01 both specials showing their old SVG get their JPEG; nothing else changes; the order is kept', () => {
+  test('SPIC-RET-P-01 both specials showing their old SVG get their JPEG, the empty seven their photos too; nothing else changes; the order is kept', () => {
     const file = makeSvgDb();
     const raw = new DatabaseSync(file);
     const cols = 'id, name, description, flavour, base_price_cents, recipe, available, occasion';
@@ -530,7 +546,7 @@ describe('SPIC-RET retired pictures are replaced on startup (temp files)', () =>
     last.close();
   });
 
-  test('SPIC-RET-E-11 after the switch /api/menu lists the photos and every special picture URL answers 200', async () => {
+  test('SPIC-RET-E-11 after the switch /api/menu lists all nine pictures and every special picture URL answers 200', async () => {
     const db = openDb(makeSvgDb());
     const app = createApp({ db, adminPassword: PASSWORD, now: () => NOW });
     const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
@@ -538,7 +554,7 @@ describe('SPIC-RET retired pictures are replaced on startup (temp files)', () =>
       const base = `http://127.0.0.1:${server.address().port}`;
       const menu = await (await fetch(`${base}/api/menu`)).json();
       const urls = menu.specials.map((c) => c.image_url).filter(Boolean);
-      assert.deepEqual(urls.sort(), Object.values(PICTURES).sort());
+      assert.deepEqual(urls.sort(), Object.values(ALL_PICTURES).sort());
       for (const u of urls) assert.equal((await fetch(`${base}${u}`)).status, 200, u);
     } finally {
       await new Promise((r) => { server.closeAllConnections(); server.close(r); });
