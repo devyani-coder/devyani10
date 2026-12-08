@@ -2,7 +2,8 @@
   --bg: #fdf8f4;
   --surface: #ffffff;
   --text: #3b2a24;
-  --muted: #7a6660;
+  /* Muted text was #7a6660; darkened so it keeps 4.5:1 contrast on the patterned background. */
+  --muted: #6c5953;
   --accent: #c2546f;
   --accent-dark: #9e3f57;
   --border: #ecdcd4;
@@ -301,3 +302,17 @@ body > main { flex: 1 0 auto; width: 100%; }
 .stars-input input { accent-color: var(--accent); }
 .review-cta { margin: 16px 0 0; }
 .flash { color: var(--ok); }
+
+/* Background for every page: a faint line-drawn pattern (public/images/pattern.svg) over the cream
+   colour, with a soft blush glow top-right and a warm one bottom-left. Panels and cards stay white
+   so text keeps its contrast. */
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(900px 520px at 100% 0%, rgba(194, 84, 111, 0.08), transparent 65%),
+    radial-gradient(800px 480px at 0% 100%, rgba(232, 170, 120, 0.10), transparent 65%),
+    url('/images/pattern.svg');
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-size: auto, auto, 240px 240px;
+}
+.site-header { background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(6px); }

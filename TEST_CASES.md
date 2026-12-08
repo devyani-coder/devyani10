@@ -268,10 +268,28 @@ Use a **local** server with a throwaway database outside `data/` (set `DB_FILE` 
 | R-16 | Phone layout | At 375 px and 320 px open `/reviews.html` and `/faq.html` | Star choices wrap; long comments wrap; no sideways scrolling | |
 | R-17 | Keyboard | Tab through the review form; use arrow keys in the stars | Every field and star choice reachable; focus visible; Enter in a text box sends the form | |
 
+## Site background (pattern and glows on every page)
+
+The cream background has a faint tiled line drawing (`public/images/pattern.svg`) with a pink glow top-right and a warm glow bottom-left; the header is see-through white with a blur. Use a local server (`npm start`) with a throwaway database, never the live site's data. Automated checks: `test/background.test.js`.
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| BG-01 | Desktop look | At 1280 px open `/`, `/specials.html`, `/order.html`, `/about.html`, `/faq.html` | Pattern is faint (cake slices, cherries, whisks, sparkles); no visible seams between tiles; cards and panels are plain white; text easy to read | |
+| BG-02 | Header while scrolling | Scroll down a long page (`/`, `/faq.html`) and open the ☰ menu | Header stays on top, nearly white, the pattern only softly blurred behind it; menu panel is solid white and opens under the ☰ in the same place as before | |
+| BG-03 | Phone | At 375 px and 320 px open the same pages; open the ☰ menu | Pattern same size (not stretched); no sideways scrolling; the menu panel spans the screen under the header as before | |
+| BG-04 | Grey text | Look at the grey text on the background: the line under each heading, "Orders need at least 2 days' notice.", step labels on `/track.html` | Clearly readable everywhere, including over a pattern line or in the pink corner | |
+| BG-05 | Dark-mode browser | Turn on the OS dark mode (and in Chrome, also `chrome://flags` → Auto Dark Mode for Web Contents) and reload `/` | Site stays light (cream with dark text), or is darkened by the browser as a whole; never light text on the light pattern | |
+| BG-06 | Slow connection | DevTools → Network → "Slow 3G", disable cache, reload `/` | Cream colour shows at once; the pattern appears a moment later; nothing jumps; text readable before the pattern loads | |
+| BG-07 | Pattern missing | DevTools → Network → block `/images/pattern.svg`, reload | Plain cream background with the two glows; no broken-image icon; no console error other than the blocked request | |
+| BG-08 | Admin pages | Log in on `/admin`, `/admin/cakes`, `/admin/customers`, `/admin/reviews` at 1280 px and 375 px | Same background; tables stay on white; header readable; cancelled orders (faded rows) still readable; nav links work | |
+| BG-09 | Short page | Open `/track.html` (nothing looked up) and `/admin/customers` with no customers on a tall screen | Background fills the whole window down to the footer; no white band at the bottom | |
+| BG-10 | Pattern file alone | Open `/images/pattern.svg` directly | Shows the faint drawings on a transparent background; nothing runs, no requests to other sites | |
+| BG-11 | Print | Print preview of `/confirmation.html?ref=…` | Readable; background graphics off by default (browser setting) | |
+
 ## General
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
 | G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
 | G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
-| G-03 | Automated tests | Run `npm test` | All tests pass (2080 at the time of writing: 2078 pass, 2 todo for open bugs ACC-BUG-03 and REV-BUG-01) | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (2140 at the time of writing: 2139 pass, 1 todo for open bug ACC-BUG-03) | |

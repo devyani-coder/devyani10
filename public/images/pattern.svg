@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <!-- Site background tile: faint line drawings on a transparent background (colour comes from CSS). -->
+  <g fill="none" stroke="#c2546f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.13">
+    <!-- cake slice -->
+    <path d="M30 70 L66 58 L66 78 L30 90 Z"/>
+    <path d="M30 70 L30 90"/>
+    <path d="M30 80 L66 68"/>
+    <path d="M44 62 q3 -7 7 -1"/>
+    <circle cx="48" cy="58" r="2"/>
+    <!-- cherry -->
+    <circle cx="168" cy="160" r="6"/>
+    <circle cx="182" cy="164" r="6"/>
+    <path d="M168 154 q6 -16 18 -18 M182 158 q-2 -14 4 -22"/>
+    <!-- whisk -->
+    <path d="M150 40 l26 26"/>
+    <path d="M176 66 q-16 -4 -20 -20 q14 2 20 20 z"/>
+    <!-- sparkles -->
+    <path d="M200 100 v10 M195 105 h10"/>
+    <path d="M90 180 v8 M86 184 h8"/>
+    <path d="M110 120 v6 M107 123 h6"/>
+  </g>
+  <g fill="#c2546f" opacity="0.10">
+    <circle cx="22" cy="190" r="1.6"/>
+    <circle cx="120" cy="30" r="1.6"/>
+    <circle cx="214" cy="214" r="1.6"/>
+    <circle cx="96" cy="96" r="1.2"/>
+  </g>
+</svg>

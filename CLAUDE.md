@@ -31,6 +31,7 @@ All limits and prices below come from `src/config.js`; change them there, not in
 ### 0d. FAQs and policy pages
 - `/faq.html`: 11 questions and answers in folding sections. Numbers (notice, max days, sizes, delivery fee, message length) are filled in from `GET /api/menu`, so they follow `src/config.js`.
 - `/privacy.html`, `/terms.html`, `/refunds.html`: static text written from how the site actually works (data collected, one login cookie, pay on pickup/delivery, special-cake window, allergens). They are **drafts for the owner to review**; the 24-hour change/cancel and quality-complaint windows in the refunds page are suggestions, not settled shop policy. Update "Last updated" when the text changes, and keep them in line with the code.
+- **Background (every page, incl. admin):** cream `--bg` with a faint tiled line-drawing pattern (`public/images/pattern.svg`: cake slice, cherry, whisk, sparkles at ~12% opacity) and soft blush/warm glows in the corners, set on `body` at the end of `public/styles.css`. Panels and cards stay white for contrast; the sticky header is 92% white with a slight blur. Keep the pattern faint if you change it.
 - The body is a flex column so the footer stays at the bottom of short pages. The menu and specials pages keep their "Orders need at least N days' notice." line as `<p class="lead-note" id="footer">`.
 
 ### 0a. About us (`/about.html`) and Contact us (`/contact.html`)
