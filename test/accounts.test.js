@@ -37,6 +37,9 @@ const MSG = {
   nameLong: `Name can be at most ${L.nameMax} characters.`,
   loginUsername: 'Please enter your username.',
   loginPassword: 'Please enter your password.',
+  loginUsernameLength: `Usernames are ${L.usernameMin}–${L.usernameMax} characters long.`,
+  loginPasswordLength: `Passwords are ${L.passwordMin}–${L.passwordMax} characters long.`,
+  loginPasswordMix: 'Passwords contain at least one letter and one number.',
   incorrect: 'Username or password is incorrect.',
 };
 const lockedMsg = (m) => `Too many wrong passwords. Please try again in ${m} ${m === 1 ? 'minute' : 'minutes'}.`;
@@ -198,18 +201,20 @@ describe('ACC-V validateLogin', () => {
     assert.deepEqual(validateLogin({ username: 5, password: { a: 1 } }).errors, { username: MSG.loginUsername, password: MSG.loginPassword });
   });
 
-  test('ACC-V-B-08 login username of max length is checked; one more is "incorrect" without a lookup', () => {
-    assert.equal(validateLogin({ username: 'a'.repeat(L.usernameMax), password: 'x' }).username, 'a'.repeat(L.usernameMax));
-    assert.deepEqual(validateLogin({ username: 'a'.repeat(L.usernameMax + 1), password: 'x' }).errors, { username: MSG.incorrect });
+  // Login now checks the sign-up rules first (see test/login-checks.test.js for the full set, LGN-*).
+  test('ACC-V-B-08 login username of max length is checked; one more gets the sign-up length message', () => {
+    assert.equal(validateLogin({ username: 'a'.repeat(L.usernameMax), password: 'cake1234' }).username, 'a'.repeat(L.usernameMax));
+    assert.deepEqual(validateLogin({ username: 'a'.repeat(L.usernameMax + 1), password: 'cake1234' }).errors, { username: MSG.loginUsernameLength });
   });
 
-  test('ACC-V-B-09 login password of max length is checked; one more is "incorrect" (no huge scrypt input)', () => {
-    assert.equal(validateLogin({ username: 'asha', password: 'p'.repeat(L.passwordMax) }).password.length, L.passwordMax);
-    assert.deepEqual(validateLogin({ username: 'asha', password: 'p'.repeat(L.passwordMax + 1) }).errors, { password: MSG.incorrect });
+  test('ACC-V-B-09 login password of max length is checked; one more gets the length message (no huge scrypt input)', () => {
+    assert.equal(validateLogin({ username: 'asha', password: `a1${'p'.repeat(L.passwordMax - 2)}` }).password.length, L.passwordMax);
+    assert.deepEqual(validateLogin({ username: 'asha', password: `a1${'p'.repeat(L.passwordMax - 1)}` }).errors, { password: MSG.loginPasswordLength });
   });
 
-  test('ACC-V-E-05 a spaces-only password is passed on as typed (it is simply wrong at login)', () => {
-    assert.deepEqual(validateLogin({ username: 'asha', password: '   ' }), { username: 'asha', password: '   ' });
+  test('ACC-V-E-05 a spaces-only password is refused before the password check (too short, or no letter and number)', () => {
+    assert.deepEqual(validateLogin({ username: 'asha', password: '   ' }), { errors: { password: MSG.loginPasswordLength } });
+    assert.deepEqual(validateLogin({ username: 'asha', password: ' '.repeat(L.passwordMin) }), { errors: { password: MSG.loginPasswordMix } });
   });
 });
 

@@ -58,12 +58,37 @@ function showErrors(form, errors) {
   }
 }
 
-function wire(form, url, busyText) {
+// Quick checks on the login form before sending, using the same rules as the server
+// (src/customers.js validateLogin). The server checks again; this only saves a round trip.
+function checkLogin({ username = '', password = '' }) {
+  const errors = {};
+  const u = username.trim().toLowerCase();
+  if (!u) errors.username = 'Please enter your username.';
+  else if (L && (u.length < L.usernameMin || u.length > L.usernameMax)) {
+    errors.username = `Usernames are ${L.usernameMin}–${L.usernameMax} characters long.`;
+  } else if (!/^[a-z0-9][a-z0-9._-]*$/.test(u)) {
+    errors.username = 'Usernames only use letters, numbers, dots, dashes and underscores, and start with a letter or number.';
+  }
+  if (!password) errors.password = 'Please enter your password.';
+  else if (L && (password.length < L.passwordMin || password.length > L.passwordMax)) {
+    errors.password = `Passwords are ${L.passwordMin}–${L.passwordMax} characters long.`;
+  } else if (!/\p{L}/u.test(password) || !/\p{Nd}/u.test(password)) {
+    errors.password = 'Passwords contain at least one letter and one number.';
+  }
+  return errors;
+}
+
+function wire(form, url, busyText, check) {
   const button = form.querySelector('button[type="submit"]');
   const idleText = button.textContent;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     clearErrors(form);
+    const problems = check ? check(Object.fromEntries(new FormData(form))) : {};
+    if (Object.keys(problems).length) {
+      showErrors(form, problems);
+      return;
+    }
     button.disabled = true;
     button.textContent = busyText;
     try {
@@ -87,5 +112,5 @@ function wire(form, url, busyText) {
   });
 }
 
-wire(document.getElementById('login-form'), '/api/account/login', 'Logging in…');
+wire(document.getElementById('login-form'), '/api/account/login', 'Logging in…', checkLogin);
 wire(document.getElementById('register-form'), '/api/account/register', 'Creating account…');

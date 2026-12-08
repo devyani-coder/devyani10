@@ -89,6 +89,13 @@ Use a made-up username such as `testcake1`. Accounts are kept in the same databa
 | L-14 | Name with HTML | Sign up with name `<b>Asha</b>` | Header shows `Hi, <b>Asha</b>` as plain text, not bold | |
 | L-15 | Guests still order | In a private window (not logged in), place an order | Works exactly as before; no login asked for | |
 | L-16 | Phone width | Open `/order.html` at 375 px wide, logged in and logged out | Header items wrap neatly; no sideways scrolling | |
+| L-17 | Login: rule hints before sending | On the **Log in** form type username `asha@` and password `cake1`, click Log in | Under Username: "Usernames only use letters, numbers, dots, dashes and underscores, and start with a letter or number."; under Password: "Passwords are 8–100 characters long."; DevTools → Network shows **no** request to `/api/account/login` | |
+| L-18 | Login: empty form | Click Log in with both boxes empty | "Please enter your username." and "Please enter your password." under the boxes; no request sent | |
+| L-19 | Login: no number in password | Username of a real account, password `cakecake` | "Passwords contain at least one letter and one number." under Password; no request sent | |
+| L-20 | Login: capitals and spaces are fine | Log in as `  TESTCAKE1 ` (capitals, spaces around) with the right password | Logged in, same as typing `testcake1` | |
+| L-21 | Login: rule mistakes never lock | Type a 5-character password 6 times, then the right password | Each time the length message under Password; the right password then logs in (no "Too many wrong passwords") | |
+| L-22 | Login: fix and retry | After L-17, correct both boxes and click Log in | Old messages disappear; you are logged in (or see "Username or password is incorrect." at the top if the password is wrong) | |
+| L-23 | Sign-up form unchanged | On **Create an account** enter username `a`, password `short` | Messages come back from the server as before ("Username must be 3–30 characters." etc.), not the login wording | |
 
 ## Owner's orders page (`/admin`)
 
@@ -147,4 +154,4 @@ Use a made-up username such as `testcake1`. Accounts are kept in the same databa
 |---|---|---|---|---|
 | G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
 | G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
-| G-03 | Automated tests | Run `npm test` | All tests pass (947 at the time of writing: 946 pass, 1 todo for open bug ACC-BUG-03) | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (1055 at the time of writing: 1054 pass, 1 todo for open bug ACC-BUG-03) | |

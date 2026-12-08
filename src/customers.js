@@ -62,16 +62,32 @@ export function validateRegistration(input, { usernameTaken }) {
   return { customer: { username, password, name } };
 }
 
-/** Checks a login form: both fields filled in. Returns { errors } or { username, password }. */
+/**
+ * Checks a login form against the same rules every account was made with, so a typo such as
+ * "asha@" or a 5-character password is pointed out before the password is checked.
+ * These messages only repeat the public sign-up rules; they never say whether an account exists.
+ * Returns { errors } or { username, password }.
+ */
 export function validateLogin(input) {
   const body = input && typeof input === 'object' ? input : {};
   const errors = {};
+
   const username = normaliseUsername(body.username);
-  const password = raw(body.password);
   if (!username) errors.username = 'Please enter your username.';
-  else if (username.length > L.usernameMax) errors.username = 'Username or password is incorrect.';
+  else if (username.length < L.usernameMin || username.length > L.usernameMax) {
+    errors.username = `Usernames are ${L.usernameMin}–${L.usernameMax} characters long.`;
+  } else if (!USERNAME_RE.test(username)) {
+    errors.username = 'Usernames only use letters, numbers, dots, dashes and underscores, and start with a letter or number.';
+  }
+
+  const password = raw(body.password);
   if (!password) errors.password = 'Please enter your password.';
-  else if (password.length > L.passwordMax) errors.password = 'Username or password is incorrect.';
+  else if (password.length < L.passwordMin || password.length > L.passwordMax) {
+    errors.password = `Passwords are ${L.passwordMin}–${L.passwordMax} characters long.`;
+  } else if (!/\p{L}/u.test(password) || !/\p{Nd}/u.test(password)) {
+    errors.password = 'Passwords contain at least one letter and one number.';
+  }
+
   if (Object.keys(errors).length) return { errors };
   return { username, password };
 }
