@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="110 140 560 420" role="img" aria-label="Chocolate yule log">
+  <!-- Illustration of a chocolate yule log on a plate: bark-textured ganache, a cream spiral at the
+       cut end, a dusting of icing-sugar snow, holly and meringue mushrooms. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#fbf3ea"/>
+      <stop offset="1" stop-color="#e9d6c3"/>
+    </radialGradient>
+    <linearGradient id="bark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6e3f26"/>
+      <stop offset="0.55" stop-color="#4e2a18"/>
+      <stop offset="1" stop-color="#3a1e10"/>
+    </linearGradient>
+    <radialGradient id="sponge" cx="50%" cy="50%" r="60%">
+      <stop offset="0" stop-color="#7a4528"/>
+      <stop offset="1" stop-color="#5a2f1a"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="-100" y="-100" width="1000" height="800" fill="url(#bg)"/>
+  <!-- falling snow dots -->
+  <g fill="#fff" opacity="0.7">
+    <circle cx="90" cy="80" r="4"/><circle cx="180" cy="140" r="3"/><circle cx="300" cy="70" r="3.5"/>
+    <circle cx="460" cy="110" r="3"/><circle cx="600" cy="60" r="4"/><circle cx="720" cy="130" r="3"/>
+    <circle cx="660" cy="190" r="2.5"/><circle cx="120" cy="210" r="2.5"/>
+  </g>
+
+  <!-- plate -->
+  <ellipse cx="400" cy="440" rx="330" ry="60" fill="#000" opacity="0.08"/>
+  <ellipse cx="400" cy="428" rx="320" ry="56" fill="#ffffff"/>
+  <ellipse cx="400" cy="424" rx="270" ry="40" fill="#f4ede6"/>
+
+  <!-- the log -->
+  <rect x="150" y="250" width="440" height="160" rx="70" fill="url(#bark)"/>
+  <!-- bark lines in the ganache -->
+  <g fill="none" stroke="#2c160b" stroke-width="3" stroke-linecap="round" opacity="0.55">
+    <path d="M190 290 q60 -12 120 2 t130 -4 t110 6"/>
+    <path d="M180 330 q70 10 140 -4 t140 6 t90 -2"/>
+    <path d="M200 370 q60 -8 120 4 t150 -6"/>
+    <path d="M330 300 q20 14 0 30 M460 330 q-18 14 0 34"/>
+  </g>
+  <g fill="none" stroke="#8a5434" stroke-width="2" stroke-linecap="round" opacity="0.5">
+    <path d="M200 282 q60 -10 120 0 t120 -2"/>
+    <path d="M220 352 q70 8 140 -2"/>
+  </g>
+
+  <!-- small branch stub on top -->
+  <rect x="290" y="206" width="70" height="64" rx="26" fill="url(#bark)"/>
+  <ellipse cx="325" cy="208" rx="35" ry="16" fill="url(#sponge)"/>
+  <path d="M325 198 a12 6 0 1 1 -1 0 a20 10 0 1 0 1 0" fill="none" stroke="#f3e3c8" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- cut end showing the cream spiral -->
+  <ellipse cx="590" cy="330" rx="50" ry="80" fill="url(#sponge)"/>
+  <path d="M590 256 A44 72 0 0 1 632 330 A40 64 0 0 1 590 396 A34 56 0 0 1 554 330 A30 48 0 0 1 590 278 A24 40 0 0 1 614 330 A20 32 0 0 1 590 360 A14 22 0 0 1 576 330 A9 14 0 0 1 590 314"
+        fill="none" stroke="#f6e8d0" stroke-width="8" stroke-linecap="round"/>
+  <ellipse cx="590" cy="330" rx="50" ry="80" fill="none" stroke="#3a1e10" stroke-width="5"/>
+
+  <!-- icing-sugar snow along the top -->
+  <path d="M190 262 q30 -14 60 -6 q24 -14 52 -4 q30 -12 64 -2 q26 -12 56 -2 q30 -10 60 2 q30 -8 60 8 q-30 2 -40 8 q-40 -8 -70 0 q-40 -10 -80 0 q-40 -8 -80 0 q-40 -10 -80 4 q-14 -4 -2 -8 z" fill="#ffffff" opacity="0.9"/>
+  <g fill="#ffffff" opacity="0.9">
+    <circle cx="240" cy="300" r="3"/><circle cx="300" cy="320" r="2.5"/><circle cx="380" cy="290" r="3"/>
+    <circle cx="430" cy="350" r="2.5"/><circle cx="500" cy="300" r="3"/><circle cx="260" cy="360" r="2"/>
+  </g>
+
+  <!-- holly on top -->
+  <g transform="translate(450 250)">
+    <path d="M0 0 q-24 -12 -44 -4 q6 -8 2 -18 q-10 4 -20 -2 q16 -14 34 -6 q12 4 28 30 z" fill="#2f6b3a"/>
+    <path d="M0 0 q24 -14 46 -6 q-6 -8 -2 -18 q10 4 20 -2 q-16 -14 -34 -6 q-12 4 -30 32 z" fill="#3d7d47"/>
+    <circle cx="-5" cy="-8" r="8" fill="#c62f2f"/><circle cx="9" cy="-10" r="8" fill="#d93b3b"/><circle cx="2" cy="-21" r="8" fill="#b72a2a"/>
+    <circle cx="7" cy="-13" r="2.2" fill="#fff" opacity="0.6"/>
+  </g>
+
+  <!-- meringue mushrooms on the plate -->
+  <g>
+    <rect x="186" y="404" width="14" height="22" rx="6" fill="#f7efe4"/>
+    <path d="M172 408 q21 -30 42 0 z" fill="#fffaf3"/>
+    <circle cx="186" cy="400" r="2" fill="#7a4528"/><circle cx="198" cy="396" r="1.6" fill="#7a4528"/>
+    <rect x="642" y="408" width="12" height="18" rx="5" fill="#f7efe4"/>
+    <path d="M630 412 q18 -24 36 0 z" fill="#fffaf3"/>
+    <circle cx="644" cy="404" r="1.8" fill="#7a4528"/>
+  </g>
+</svg>

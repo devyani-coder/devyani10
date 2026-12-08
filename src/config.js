@@ -135,9 +135,11 @@ export const OCCASIONS = [
 // databases made before occasions existed). They show on /specials.html, not on the main menu.
 export const SPECIAL_CAKES = [
   { occasion: 'christmas', name: 'Christmas Plum Cake', flavour: 'Fruit',
-    description: 'Dark, moist fruit cake with rum-soaked raisins, dates and warm spices.', basePriceCents: 110000 },
+    description: 'Dark, moist fruit cake with rum-soaked raisins, dates and warm spices.', basePriceCents: 110000,
+    imageUrl: '/images/christmas-plum-cake.svg' },
   { occasion: 'christmas', name: 'Chocolate Yule Log', flavour: 'Chocolate',
-    description: 'Chocolate sponge roll filled with cream, finished like a snowy log.', basePriceCents: 125000 },
+    description: 'Chocolate sponge roll filled with cream, finished like a snowy log.', basePriceCents: 125000,
+    imageUrl: '/images/chocolate-yule-log.svg' },
   { occasion: 'new-year', name: 'Midnight Sparkle Cake', flavour: 'Chocolate',
     description: 'Dark chocolate cake with edible gold shimmer and a champagne-style cream.', basePriceCents: 120000 },
   { occasion: 'valentines', name: 'Red Velvet Heart', flavour: 'Red velvet',

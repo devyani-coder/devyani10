@@ -265,8 +265,8 @@ describe('recipe routes', () => {
       cakes.map((c) => [c.id, c.image_url, c.recipe]),
       [
         ...STARTER_CAKES.map((c, i) => [i + 1, c.imageUrl, c.recipe]),
-        // Special cakes are seeded without a photo or recipe.
-        ...SPECIAL_CAKES.map((c, i) => [STARTER_CAKES.length + i + 1, null, '']),
+        // Special cakes are seeded without a recipe; only those with an imageUrl in config get a picture.
+        ...SPECIAL_CAKES.map((c, i) => [STARTER_CAKES.length + i + 1, c.imageUrl ?? null, '']),
       ],
     );
   });
@@ -610,7 +610,7 @@ describe('MIG an old database without the recipe column', () => {
     const db = openDb(makeOldDb({ cakes: false }));
     assert.deepEqual(
       rows(db).map((r) => [r.name, r.image_url, r.recipe]),
-      [...STARTER_CAKES.map((c) => [c.name, c.imageUrl, c.recipe]), ...SPECIAL_CAKES.map((c) => [c.name, null, ''])],
+      [...STARTER_CAKES.map((c) => [c.name, c.imageUrl, c.recipe]), ...SPECIAL_CAKES.map((c) => [c.name, c.imageUrl ?? null, ''])],
     );
     db.close();
   });

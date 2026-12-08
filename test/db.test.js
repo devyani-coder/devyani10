@@ -42,7 +42,7 @@ describe('DB-P-01 a new in-memory database', () => {
         })),
         ...SPECIAL_CAKES.map((c, i) => ({
           id: STARTER_CAKES.length + i + 1, name: c.name, description: c.description, flavour: c.flavour,
-          base_price_cents: c.basePriceCents, available: 1, image_url: null, recipe: '', occasion: c.occasion,
+          base_price_cents: c.basePriceCents, available: 1, image_url: c.imageUrl ?? null, recipe: '', occasion: c.occasion,
         })),
       ],
     );

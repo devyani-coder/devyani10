@@ -101,8 +101,8 @@ export function openDb(file) {
 
   // Prepared only once the occasion column exists (older databases get it just below).
   const insertSpecial = (c) => db
-    .prepare('INSERT INTO cakes (name, description, flavour, base_price_cents, occasion) VALUES (?, ?, ?, ?, ?)')
-    .run(c.name, c.description, c.flavour, c.basePriceCents, c.occasion);
+    .prepare('INSERT INTO cakes (name, description, flavour, base_price_cents, occasion, image_url) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(c.name, c.description, c.flavour, c.basePriceCents, c.occasion, c.imageUrl ?? null);
 
   // Databases made before special occasions existed: add the column and the special cakes, once.
   // An empty cakes table is left to the seeding below, so the starter cakes come first.
@@ -135,5 +135,12 @@ export function openDb(file) {
     }
     for (const c of SPECIAL_CAKES) insertSpecial(c);
   }
+
+  // Special cakes made before they had pictures get theirs (matched by name, only while still empty,
+  // so a picture set some other way is never replaced).
+  const fillPicture = db.prepare(
+    'UPDATE cakes SET image_url = ? WHERE name = ? AND occasion IS NOT NULL AND image_url IS NULL',
+  );
+  for (const c of SPECIAL_CAKES) if (c.imageUrl) fillPicture.run(c.imageUrl, c.name);
   return db;
 }
