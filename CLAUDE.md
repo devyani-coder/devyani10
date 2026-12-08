@@ -11,10 +11,15 @@ Keep it small and simple. Avoid adding features that weren't asked for.
 All limits and prices below come from `src/config.js`; change them there, not in page code.
 
 ### 0. Header and hamburger menu (customer pages)
-- Every customer page (menu, specials, order, confirmation, track, login) has the same sticky header: logo on the left, then the "Log in" button (or "Hi, <name>" + "Log out"; not on the login page) and a ☰ menu button.
-- The ☰ button opens a panel with **Our cakes** (`/`), **Special occasions** and **Track my order**; the current page's link has `aria-current="page"`. The bars turn into an ✕ while open. Escape, a click outside, tabbing out or choosing a link closes it (`public/js/nav.js`).
+- Every customer page (menu, specials, order, confirmation, track, login, about, contact) has the same sticky header: logo on the left, then the "Log in" button (or "Hi, <name>" + "Log out"; not on the login page) and a ☰ menu button.
+- The ☰ button opens a panel with **Our cakes** (`/`), **Special occasions**, **Track my order**, **About us** and **Contact us**; the current page's link has `aria-current="page"`. The bars turn into an ✕ while open. Escape, a click outside, tabbing out or choosing a link closes it (`public/js/nav.js`).
 - Under 480px wide the greeting is hidden (Log out stays) and the panel spans the screen under the header.
 - When adding a customer page, copy the header markup from an existing page and load `/js/nav.js` and `/js/account.js`.
+
+### 0a. About us (`/about.html`) and Contact us (`/contact.html`)
+- Both read `SHOP_INFO` in `src/config.js` through `GET /api/shop`; edit the text and details there.
+- **About us:** the tagline and a short story (`story`, one paragraph per line; the current text is a starting draft for the owner to rewrite), with buttons to the menu and Contact us.
+- **Contact us:** one card per filled-in detail in `SHOP_INFO.contact`: phone (call link), WhatsApp (opens `wa.me` chat), Instagram (handle without @), email, address, opening hours. Empty or malformed values are left out on the server (`contactRows` in `src/app.js`), so a typo never becomes a broken link; with none filled in the page says "We're adding our contact details soon." All contact values currently ship empty.
 
 ### 1. Menu (`/`)
 - Shows every regular cake (`occasion` is NULL) with `available = 1`, in id order: name, description, photo at 4:3 (or 🎂 placeholder when `image_url` is null), "From ₹X" (6" price).
@@ -112,20 +117,21 @@ All limits and prices below come from `src/config.js`; change them there, not in
 
 ## Project structure
 - `server.js`: entry point; opens the DB and starts Express
-- `src/config.js`: shop settings: currency, sizes and prices, delivery fee, lead time, order statuses, starter cakes, login limits, occasions and special cakes
+- `src/config.js`: shop settings: currency, sizes and prices, delivery fee, lead time, order statuses, starter cakes, login limits, occasions and special cakes, About/Contact details (`SHOP_INFO`)
 - `src/db.js`: schema and seeding (`openDb(file)`, use `':memory:'` in tests)
 - `src/orders.js`: order validation and pricing (pure functions)
 - `src/cakes.js`: cake validation for the owner's cakes page (pure function) and its limits
 - `src/customers.js`: customer account rules and password hashing
 - `src/occasions.js`: special occasion dates (next occurrence, order window) and the special-cake date rule
 - `src/app.js`: `createApp({ db, adminPassword, now })`, all routes
-- `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`, `track.html` (order status lookup), `specials.html` (special occasions), `login.html` + `js/login.js` (customer login and sign-up), `js/account.js` (header Log in button), `js/nav.js` (header hamburger menu); `images/` holds the cake photos
+- `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`, `track.html` (order status lookup), `specials.html` (special occasions), `about.html` and `contact.html` (About us, Contact us), `login.html` + `js/login.js` (customer login and sign-up), `js/account.js` (header Log in button), `js/nav.js` (header hamburger menu); `images/` holds the cake photos
 - `views/admin.html`: owner's orders page, served only at `/admin` behind HTTP Basic auth
 - `views/admin-cakes.html`: owner's cakes page, served only at `/admin/cakes` behind the same login
 - `views/admin-customers.html`: owner's customers page, served only at `/admin/customers` behind the same login
 - `test/`: tests
 
 ## API
+- `GET /api/shop`: shop name, tagline, story and the filled-in contact details (with safe links) for About us / Contact us
 - `GET /api/menu`: regular `cakes`, special-occasion `specials`, upcoming `occasions`, plus sizes, fees and date limits for the order form
 - `POST /api/orders`: place an order → `201 { ref }` or `400 { errors: { field: message } }`
 - `GET /api/orders/:ref`: customer's order by its random reference (UUID)

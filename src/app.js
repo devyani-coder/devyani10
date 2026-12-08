@@ -15,6 +15,7 @@ import {
   LOCKOUT_MINUTES,
   SPECIAL_WINDOW_DAYS,
   OCCASIONS,
+  SHOP_INFO,
 } from './config.js';
 import { upcomingOccasions } from './occasions.js';
 import { validateOrder, localDate } from './orders.js';
@@ -307,6 +308,40 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
     if (token) q.deleteSession.run(sha256(token));
     res.clearCookie(SESSION_COOKIE, { httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/' });
     res.status(204).end();
+  });
+
+  // ---- About us / Contact us (/about.html, /contact.html), from SHOP_INFO in config.js ----
+  // Each filled-in contact detail becomes { label, value, href }; empty or malformed ones are left out,
+  // so a typo in config.js can never turn into a broken or unsafe link.
+  function contactRows(contact) {
+    const c = contact ?? {};
+    const text = (v) => (typeof v === 'string' ? v.trim() : '');
+    // Numbers may only contain digits, spaces, + ( ) - (as on the order form); anything else, such as
+    // "(after 5pm)" or a pasted link, would otherwise add stray digits to the tel:/wa.me link.
+    const digits = (v) => (/^[\d\s+()-]+$/.test(text(v)) ? text(v).replace(/[^\d+]/g, '') : '');
+    const rows = [];
+    const phone = digits(c.phone);
+    if (/^\+?\d{7,15}$/.test(phone)) rows.push({ key: 'phone', label: 'Phone', value: text(c.phone), href: `tel:${phone}` });
+    const wa = digits(c.whatsapp).replace(/^\+/, '');
+    if (/^\d{7,15}$/.test(wa)) rows.push({ key: 'whatsapp', label: 'WhatsApp', value: text(c.whatsapp), href: `https://wa.me/${wa}` });
+    // Instagram rules: letters, numbers, . and _; no dot at the start or end, no two dots in a row.
+    const ig = text(c.instagram).replace(/^@/, '');
+    if (/^(?!\.)(?!.*\.\.)(?!.*\.$)[A-Za-z0-9._]{1,30}$/.test(ig)) rows.push({ key: 'instagram', label: 'Instagram', value: `@${ig}`, href: `https://www.instagram.com/${ig}/` });
+    const email = text(c.email);
+    // No ? % #: in a mailto: link they would add a subject, body, cc/bcc or encoded newline.
+    if (/^[^\s@<>"?%#]+@[^\s@<>"?%#]+\.[^\s@<>"?%#]+$/.test(email)) rows.push({ key: 'email', label: 'Email', value: email, href: `mailto:${email}` });
+    if (text(c.address)) rows.push({ key: 'address', label: 'Visit us', value: text(c.address), href: null });
+    if (text(c.hours)) rows.push({ key: 'hours', label: 'Opening hours', value: text(c.hours), href: null });
+    return rows;
+  }
+
+  app.get('/api/shop', (req, res) => {
+    res.json({
+      name: SHOP_INFO.name,
+      tagline: SHOP_INFO.tagline,
+      story: SHOP_INFO.story,
+      contact: contactRows(SHOP_INFO.contact),
+    });
   });
 
   // ---- Public API ----

@@ -153,3 +153,26 @@ export const SPECIAL_CAKES = [
   { occasion: 'thanksgiving', name: 'Pecan Caramel Cake', flavour: 'Caramel',
     description: 'Brown sugar sponge with caramel and toasted pecans.', basePriceCents: 120000 },
 ];
+
+// About us and Contact us pages (/about.html, /contact.html). Edit the story and details here.
+// Contact fields left empty ('') are simply not shown. Use real details only: they become
+// public links (tel:, WhatsApp, Instagram, email) on the live site.
+export const SHOP_INFO = {
+  name: 'Cake Shop',
+  tagline: 'Freshly baked to order, one cake at a time.',
+  // One paragraph per line. A starting draft: please rewrite it in your own words.
+  story: [
+    "Cake Shop began in a small home kitchen with one oven, a handful of family recipes and a lot of flour on the floor.",
+    "What started as birthday cakes for friends and neighbours soon turned into weekend orders, then weekday ones too. Every cake is still baked to order, so it reaches you fresh rather than from a display case.",
+    "We use real butter, good chocolate and fresh fruit, and we keep the menu short so we can make each cake well. If you have an allergy, a theme or a message in mind, tell us when you order and we'll do our best to make it happen.",
+    "Thank you for letting us be part of your celebrations.",
+  ].join('\n'),
+  contact: {
+    phone: '', // shown as a call link, e.g. '+91 98xxx xxxxx'
+    whatsapp: '', // number with country code, e.g. '+91 98xxx xxxxx'; opens a WhatsApp chat
+    instagram: '', // handle without the @, e.g. 'yourcakeshop'
+    email: '', // e.g. 'hello@yourcakeshop.in'
+    address: '', // pickup address, one line
+    hours: '', // e.g. 'Tue–Sun, 10 am – 7 pm'
+  },
+};

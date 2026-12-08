@@ -242,3 +242,16 @@ html { scroll-padding-top: 90px; }
 @media (prefers-reduced-motion: reduce) {
   .menu-toggle .bar, .menu-panel, .site-nav.open .menu-panel { transition: none; }
 }
+
+/* About us and Contact us */
+.info-page { max-width: 640px; margin: 0 auto; }
+.story p { margin: 0 0 12px; font-size: 1.02rem; }
+.story p:last-child { margin-bottom: 0; }
+.story p:first-child::first-letter { font-size: 2.4em; float: left; line-height: 1; margin: 2px 8px 0 0; color: var(--accent); font-weight: 700; }
+.info-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+.contact-list { list-style: none; padding: 0; margin: 0 0 20px; display: grid; gap: 12px; }
+.contact-item { display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.contact-icon { font-size: 1.5rem; width: 2rem; text-align: center; flex: none; }
+.contact-text { display: flex; flex-direction: column; min-width: 0; }
+.contact-label { color: var(--muted); font-size: 0.85rem; }
+.contact-text a, .contact-text span:last-child { font-weight: 600; overflow-wrap: anywhere; }

@@ -174,22 +174,22 @@ Dates below assume today is 8 December 2026; on other days, use the dates the pa
 
 ## Header menu (☰ on every customer page)
 
-Pages: `/`, `/specials.html`, `/track.html`, `/order.html`, a confirmation page, `/login.html`. Automated checks: `test/nav.test.js`.
+Pages: `/`, `/specials.html`, `/track.html`, `/order.html`, a confirmation page, `/login.html`, `/about.html`, `/contact.html`. The menu has five links: Our cakes, Special occasions, Track my order, About us, Contact us. Automated checks: `test/nav.test.js`.
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
-| H-01 | Open and close with the mouse | Click ☰, then click it again | Opens a panel with Our cakes, Special occasions, Track my order; the bars turn into an X; the second click closes it and the X turns back into ☰ | |
-| H-02 | Links work | Open the menu and click each link in turn (on every page) | Goes to `/`, `/specials.html`, `/track.html`; the menu is closed on the new page | |
-| H-03 | Current page | Open the menu on `/`, `/specials.html` and `/track.html` | The page you are on has a pink bar on the left of its link; on the order, confirmation and login pages no link is marked | |
+| H-01 | Open and close with the mouse | Click ☰, then click it again | Opens a panel with Our cakes, Special occasions, Track my order, About us, Contact us; the bars turn into an X; the second click closes it and the X turns back into ☰ | |
+| H-02 | Links work | Open the menu and click each link in turn (on every page) | Goes to `/`, `/specials.html`, `/track.html`, `/about.html`, `/contact.html`; the menu is closed on the new page | |
+| H-03 | Current page | Open the menu on `/`, `/specials.html`, `/track.html`, `/about.html` and `/contact.html` | The page you are on has a pink bar on the left of its link; on the order, confirmation and login pages no link is marked | |
 | H-04 | Click outside | Open the menu, click anywhere on the page outside it (also on plain text) | The menu closes as soon as the mouse button goes down; nothing else happens | |
 | H-05 | Keyboard: open | Reload, press Tab until ☰ has a focus ring, press Enter (then repeat with Space) | Menu opens; the focus ring is on "Our cakes" | |
-| H-06 | Keyboard: move and choose | With the menu open, Tab / Shift+Tab through the links, press Enter on "Track my order" | Focus goes Our cakes → Special occasions → Track my order with a visible highlight; Enter opens `/track.html` | |
+| H-06 | Keyboard: move and choose | With the menu open, Tab / Shift+Tab through the links, press Enter on "Track my order" | Focus goes Our cakes → Special occasions → Track my order → About us → Contact us with a visible highlight; Enter opens `/track.html` | |
 | H-07 | Keyboard: Escape | Open the menu with the keyboard, Tab to "Special occasions", press Escape | Menu closes; the focus ring is back on ☰ | |
-| H-08 | Keyboard: Tab out | Open the menu, Tab past "Track my order" | Menu closes; focus moves to the first thing on the page (not lost, not inside the hidden menu) | |
+| H-08 | Keyboard: Tab out | Open the menu, Tab past "Contact us" (the last link) | Menu closes; focus moves to the first thing on the page (not lost, not inside the hidden menu) | |
 | H-09 | Keyboard: closed menu is skipped | With the menu closed, Tab from ☰ | Focus goes to the page content, never to an invisible menu link | |
 | H-10 | Screen reader: button | With NVDA (Windows) or VoiceOver (Mac/iPhone) move to ☰ | Reads "Open menu, button, collapsed" (wording varies); after opening, "Close menu, button, expanded" | |
-| H-11 | Screen reader: landmark and links | Open the landmarks list (NVDA: Insert+F7 → Landmarks; VoiceOver: rotor) | A "Main" navigation landmark; inside it a list of 3 links; on `/` "Our cakes" is read as "current page" | |
-| H-12 | Screen reader: closed menu hidden | With the menu closed, read the whole page with the down arrow | The three menu links are not read until the menu is opened | |
+| H-11 | Screen reader: landmark and links | Open the landmarks list (NVDA: Insert+F7 → Landmarks; VoiceOver: rotor) | A "Main" navigation landmark; inside it a list of 5 links; on `/` "Our cakes" is read as "current page" | |
+| H-12 | Screen reader: closed menu hidden | With the menu closed, read the whole page with the down arrow | The five menu links are not read until the menu is opened | |
 | H-13 | Logged in | Log in, then open the menu on `/` at desktop width and at 375 px | Desktop: "Hi, <name>", Log out and ☰ on one line; phone: greeting hidden, Log out and ☰ still fit; the menu opens over the page, full width under the header on the phone | |
 | H-14 | Phones | At 375 px and 320 px wide, open the menu on every page | No sideways scrolling; the panel fits inside the screen with a small margin; links are easy to tap | |
 | H-15 | Real phone tap outside | On a real iPhone (Safari) and an Android phone, open the menu and tap plain page text outside it; then open it again and tap a menu link | The tap outside closes the menu. Tapping a link opens that page. nav.js now closes on `pointerdown`, which iPhone Safari sends for taps on plain text; this still needs checking on a real iPhone | |
@@ -198,6 +198,28 @@ Pages: `/`, `/specials.html`, `/track.html`, `/order.html`, a confirmation page,
 | H-18 | Reduced motion | Turn on reduced motion (Windows: Settings → Accessibility → Visual effects → Animation effects off), open and close the menu | It opens and closes instantly, no slide or fade | |
 | H-19 | Zoom 200% | Zoom the browser to 200% on `/order.html` | The header still fits; the menu opens and all links can be reached | |
 | H-20 | Old link gone | Open `/order.html` | No "← Back to menu" link in the header; "Our cakes" in the menu goes back to the menu | |
+| H-21 | New links, desktop | On every one of the 8 pages, open ☰ at full desktop width | Five links in this order: Our cakes, Special occasions, Track my order, About us, Contact us; the panel is tall enough for all five, nothing cut off | |
+| H-22 | New links open their pages | From `/order.html`, open ☰ → About us; then open ☰ → Contact us | `/about.html` then `/contact.html` load; the menu is closed on each new page; the header looks the same as on the other pages | |
+| H-23 | Current page on the new pages | Open ☰ on `/about.html` and on `/contact.html` | Only "About us" (or only "Contact us") has the pink current-page bar; a screen reader reads it as "current page" | |
+| H-24 | Phone, 375 px and 320 px | On `/about.html` and `/contact.html`, open ☰ | The panel spans the screen under the header; all five links fit and are easy to tap; no sideways scrolling; Log in and ☰ fit on one line | |
+| H-25 | Keyboard on the new pages | On `/contact.html`: Tab to ☰, Enter, Tab four times to "Contact us", Escape; then open again, Tab past "Contact us" | Focus visible on each link in order; Escape closes and returns focus to ☰; tabbing past the last link closes the menu and focus goes to the page | |
+| H-26 | Real phone tap | On a real iPhone and Android phone, on `/about.html` open ☰, tap the story text outside it; open again, tap "Contact us" | The tap outside closes the menu; tapping Contact us opens it | |
+| H-27 | Logged in on the new pages | Log in, open `/about.html` and `/contact.html` | "Hi, <name>" + Log out show in the header (greeting hidden under 480 px); Log in from these pages comes back to the same page afterwards | |
+
+## About us and Contact us (`/about.html`, `/contact.html`)
+
+Details come from `SHOP_INFO` in `src/config.js`, which ships with empty contact details. For AC-03 to AC-07, put **made-up** sample details in a local copy, never commit them, and revert afterwards. Automated checks: `test/about-contact.test.js`.
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| AC-01 | About page | Open `/about.html` | Heading "About us", the tagline under it, the story as separate paragraphs (first letter large), buttons "See our cakes" (→ `/`) and "Get in touch" (→ `/contact.html`) | |
+| AC-02 | Contact page, no details yet | Open `/contact.html` with the shipped config | "We're adding our contact details soon."; the Track my order link works | |
+| AC-03 | Contact page, all details | Fill in all six sample details, restart, open `/contact.html` | Six cards in order: Phone, WhatsApp, Instagram, Email, Visit us, Opening hours, each with its icon | |
+| AC-04 | Links | Click each detail | Phone opens the dialler/call app; Email opens a new email to that address with no subject or other fields; WhatsApp and Instagram open in a **new tab**; address and hours are not links | |
+| AC-05 | Bad details are hidden | Set phone `call me after 5pm`, Instagram `bad handle!`, email `a@b.c?subject=x`, restart | None of those three cards appears | |
+| AC-06 | Phone layout | At 375 px and 320 px, view `/contact.html` with a long email and address | Text wraps inside the card, no sideways scrolling; icons line up | |
+| AC-07 | Screen reader | With NVDA/VoiceOver read the contact list | Icons are not read out; each card reads label then value, e.g. "Phone, +91 …, link" | |
+| AC-08 | Server down | Stop the server after opening the page, then refresh `/about.html` from cache or with the API blocked (DevTools → Network → block `/api/shop`) | "Sorry, this page could not be loaded. Please refresh." on both pages | |
 
 ## General
 
@@ -205,4 +227,4 @@ Pages: `/`, `/specials.html`, `/track.html`, `/order.html`, a confirmation page,
 |---|---|---|---|---|
 | G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
 | G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
-| G-03 | Automated tests | Run `npm test` | All tests pass (1340 at the time of writing: 1339 pass, 1 todo for open bug ACC-BUG-03) | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (1539 at the time of writing: 1537 pass, 2 todo for open bugs ACC-BUG-03 and IG-BUG-01) | |

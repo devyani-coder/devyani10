@@ -1,11 +1,13 @@
 // Hamburger menu in the customer page headers (test cycle 2026-12-08): public/js/nav.js, the header
-// markup on the six customer pages, account.js inside the new header, and the menu CSS.
+// markup on the eight customer pages, account.js inside the new header, and the menu CSS.
 // The real header of each page is parsed into a tiny fake DOM and the real nav.js / account.js run
 // against it, with events that bubble up to `document` like in a browser. Case IDs match
-// docs/test-reports/2026-12-08-hamburger-menu.md. No server data or data/cakes.db is touched.
+// docs/test-reports/2026-12-08-hamburger-menu.md; the About us / Contact us additions (two more
+// links and pages, NAV-P-09/10, HDR-P-10, HDR-G-*, HDR-SRV-02) are in
+// docs/test-reports/2026-12-08-about-contact.md. No server data or data/cakes.db is touched.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { openDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { el } from '../public/js/common.js';
@@ -19,6 +21,8 @@ const MENU_LINKS = [
   { href: '/', text: 'Our cakes' },
   { href: '/specials.html', text: 'Special occasions' },
   { href: '/track.html', text: 'Track my order' },
+  { href: '/about.html', text: 'About us' },
+  { href: '/contact.html', text: 'Contact us' },
 ];
 // Page → the menu link marked aria-current="page" (null: none).
 const PAGES = {
@@ -28,6 +32,8 @@ const PAGES = {
   'order.html': null,
   'confirmation.html': null,
   'login.html': null,
+  'about.html': '/about.html',
+  'contact.html': '/contact.html',
 };
 const html = Object.fromEntries(Object.keys(PAGES).map((p) => [p, read(`public/${p}`)]));
 const headerOf = (page) => {
@@ -439,12 +445,49 @@ describe('NAV nav.js menu behaviour (fake DOM, real header markup)', () => {
     p.clickToggle(); p.press(p.links[0]);
     assert.deepEqual(p.links.map((a) => [a.textContent, a.href, a.getAttribute('aria-current')]), before);
   });
+
+  // About us / Contact us cycle: the real nav.js on the two new pages' own headers.
+  for (const page of ['about.html', 'contact.html']) {
+    test(`NAV-P-09 ${page}: open → focus on "Our cakes"; Escape closes and focuses ☰; pointerdown outside closes`, () => {
+      const p = loadPage(page);
+      p.clickToggle();
+      assert.deepEqual(p.state(), OPEN);
+      assert.equal(p.doc.activeElement, p.links[0]);
+      p.links[3].focus();
+      p.key('Escape');
+      assert.deepEqual(p.state(), CLOSED);
+      assert.equal(p.doc.activeElement, p.toggle);
+      p.clickToggle();
+      p.pointerdown(p.main);
+      assert.deepEqual(p.state(), CLOSED);
+    });
+
+    for (const text of ['About us', 'Contact us']) {
+      test(`NAV-P-10 ${page}: choosing "${text}" closes the menu`, () => {
+        const p = loadPage(page);
+        p.clickToggle();
+        const link = p.links.find((a) => a.textContent === text);
+        assert.ok(link, `${text} link missing`);
+        p.press(link);
+        assert.deepEqual(p.state(), CLOSED);
+      });
+    }
+
+    test(`NAV-E-09 ${page}: Tab past the new last link ("Contact us") closes the menu`, () => {
+      const p = loadPage(page);
+      p.clickToggle();
+      assert.equal(p.links.at(-1).textContent, 'Contact us');
+      p.links.at(-1).focus();
+      p.outsideButton.focus();
+      assert.deepEqual(p.state(), CLOSED);
+    });
+  }
 });
 
 // ================================================================ header markup on every page
 const attrsOf = (tag) => Object.fromEntries([...tag.matchAll(/([a-z-]+)="([^"]*)"/g)].map(([, k, v]) => [k, v]));
 
-describe('HDR header markup on the six customer pages', () => {
+describe('HDR header markup on the eight customer pages', () => {
   for (const [page, current] of Object.entries(PAGES)) {
     describe(page, () => {
       const { header, nav, toggle, panel, links } = loadPage(page);
@@ -481,10 +524,10 @@ describe('HDR header markup on the six customer pages', () => {
         assert.ok(nav.contains(panel));
       });
 
-      test(`HDR-P-05 ${page}: menu has exactly Our cakes, Special occasions, Track my order, each in an <li>`, () => {
+      test(`HDR-P-05 ${page}: menu has exactly Our cakes, Special occasions, Track my order, About us, Contact us in that order, each in an <li>`, () => {
         assert.deepEqual(links.map((a) => ({ href: a.href, text: a.textContent })), MENU_LINKS);
         assert.ok(links.every((a) => a.parentNode.tagName === 'LI' && a.parentNode.parentNode === panel));
-        assert.equal(panel.children.length, 3);
+        assert.equal(panel.children.length, 5);
       });
 
       test(`HDR-P-06 ${page}: aria-current="page" is ${current ? `only on ${current}` : 'on no link'}`, () => {
@@ -527,6 +570,12 @@ describe('HDR header markup on the six customer pages', () => {
           assert.equal((html[page].match(/id="account-link"/g) ?? []).length, 1);
           assert.match(html[page], /<script type="module" src="\/js\/account\.js"><\/script>/);
         });
+
+        test(`HDR-P-10 ${page}: loads /js/account.js as a module exactly once, after the header`, () => {
+          const tags = html[page].match(/<script[^>]*src="\/js\/account\.js"[^>]*><\/script>/g) ?? [];
+          assert.deepEqual(tags, ['<script type="module" src="/js/account.js"></script>']);
+          assert.ok(html[page].indexOf(tags[0]) > html[page].indexOf('</header>'));
+        });
       }
     });
   }
@@ -536,7 +585,29 @@ describe('HDR header markup on the six customer pages', () => {
     assert.match(headerOf('order.html'), /<li><a href="\/">Our cakes<\/a><\/li>/);
   });
 
-  test('HDR-E-02 all six headers are identical apart from aria-current and the Log in link', () => {
+  // Guard: a customer page added later can't ship with a missing or extra menu link, or be left out of PAGES.
+  test('HDR-G-01 every public/*.html page with a site header is listed here and has the full 5-link menu', () => {
+    const withHeader = readdirSync(new URL('../public/', import.meta.url))
+      .filter((f) => f.endsWith('.html'))
+      .filter((f) => read(`public/${f}`).includes('<header class="site-header">'));
+    assert.deepEqual(withHeader.sort(), Object.keys(PAGES).sort(), 'a page has a header but is not in PAGES (or the reverse)');
+    for (const f of withHeader) {
+      const hrefs = [...headerOf(f).matchAll(/<li><a href="([^"]*)"[^>]*>([^<]*)<\/a><\/li>/g)].map(([, href, text]) => ({ href, text }));
+      assert.deepEqual(hrefs, MENU_LINKS, f);
+    }
+  });
+
+  test('HDR-G-02 each menu link is aria-current on exactly its own page (and only there)', () => {
+    for (const { href } of MENU_LINKS.filter((l) => l.href !== '/')) {
+      const page = href.slice(1);
+      assert.equal(PAGES[page], href, `${page} should mark its own link`);
+    }
+    assert.equal(PAGES['index.html'], '/');
+    const marked = Object.values(PAGES).filter(Boolean);
+    assert.equal(new Set(marked).size, marked.length, 'two pages mark the same link');
+  });
+
+  test('HDR-E-02 all eight headers are identical apart from aria-current and the Log in link', () => {
     const norm = (page) => headerOf(page)
       .replace(/ aria-current="page"/, '')
       .replace(/\s*<a class="button small" id="account-link" href="\/login.html">Log in<\/a>/, '')
@@ -675,6 +746,27 @@ describe('HDR-SRV nav.js and the pages are served', () => {
         const r = await fetch(`${base}/${page}`);
         assert.equal(r.status, 200, page);
         assert.match(await r.text(), /<nav class="site-nav" aria-label="Main">/, page);
+      }
+    } finally {
+      server.closeAllConnections();
+      await new Promise((r) => server.close(r));
+    }
+  });
+
+  test('HDR-SRV-02 every menu link opens a page that is served: 200 HTML with the anti-framing headers', async () => {
+    const app = createApp({ db: openDb(':memory:'), adminPassword: 'nav-test', now: () => new Date(2026, 11, 8, 12) });
+    const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+    try {
+      const base = `http://127.0.0.1:${server.address().port}`;
+      for (const { href, text } of MENU_LINKS) {
+        const r = await fetch(`${base}${href}`, { redirect: 'manual' });
+        assert.equal(r.status, 200, `${text} (${href})`);
+        assert.match(r.headers.get('content-type'), /^text\/html/, href);
+        assert.equal(r.headers.get('x-frame-options'), 'DENY', href);
+        assert.equal(r.headers.get('content-security-policy'), "frame-ancestors 'none'", href);
+        const body = await r.text();
+        const file = href === '/' ? 'index.html' : href.slice(1);
+        assert.equal(body, html[file], `${href} did not serve public/${file}`);
       }
     } finally {
       server.closeAllConnections();

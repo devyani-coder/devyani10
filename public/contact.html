@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cake Shop – Contact us</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner">
+      <a class="logo" href="/">🎂 Cake <span>Shop</span></a>
+      <a class="button small" id="account-link" href="/login.html">Log in</a>
+      <nav class="site-nav" aria-label="Main">
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Open menu">
+          <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+        </button>
+        <ul class="menu-panel" id="site-menu">
+          <li><a href="/">Our cakes</a></li>
+          <li><a href="/specials.html">Special occasions</a></li>
+          <li><a href="/track.html">Track my order</a></li>
+          <li><a href="/about.html">About us</a></li>
+          <li><a href="/contact.html" aria-current="page">Contact us</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="info-page">
+      <h1>Contact us</h1>
+      <p class="lead">Questions about an order, a custom design or an allergy? We'd love to hear from you.</p>
+      <p id="status">Loading…</p>
+      <ul class="contact-list" id="contact"></ul>
+      <p class="hint">Already ordered? You can check its status any time on <a href="/track.html">Track my order</a>.</p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { getJson, el } from '/js/common.js';
+
+    const ICONS = { phone: '📞', whatsapp: '💬', instagram: '📸', email: '✉️', address: '📍', hours: '🕒' };
+    const status = document.getElementById('status');
+    try {
+      const shop = await getJson('/api/shop');
+      // The server only sends details that are filled in, with safe links already built.
+      document.getElementById('contact').replaceChildren(...shop.contact.map((c) => {
+        const external = c.href?.startsWith('https://');
+        const value = c.href
+          ? el('a', { href: c.href, text: c.value, ...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {}) })
+          : el('span', { text: c.value });
+        return el('li', { class: `contact-item ${c.key}` },
+          el('span', { class: 'contact-icon', 'aria-hidden': 'true', text: ICONS[c.key] ?? '•' }),
+          el('span', { class: 'contact-text' }, el('span', { class: 'contact-label', text: c.label }), value),
+        );
+      }));
+      if (shop.contact.length) status.remove();
+      else status.textContent = "We're adding our contact details soon.";
+    } catch {
+      status.textContent = 'Sorry, this page could not be loaded. Please refresh.';
+    }
+  </script>
+  <script type="module" src="/js/account.js"></script>
+  <script type="module" src="/js/nav.js"></script>
+</body>
+</html>

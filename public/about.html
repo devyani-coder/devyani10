@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cake Shop – About us</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner">
+      <a class="logo" href="/">🎂 Cake <span>Shop</span></a>
+      <a class="button small" id="account-link" href="/login.html">Log in</a>
+      <nav class="site-nav" aria-label="Main">
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Open menu">
+          <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+        </button>
+        <ul class="menu-panel" id="site-menu">
+          <li><a href="/">Our cakes</a></li>
+          <li><a href="/specials.html">Special occasions</a></li>
+          <li><a href="/track.html">Track my order</a></li>
+          <li><a href="/about.html" aria-current="page">About us</a></li>
+          <li><a href="/contact.html">Contact us</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="info-page">
+      <h1>About us</h1>
+      <p class="lead" id="tagline"></p>
+      <div class="panel story" id="story"><p>Loading…</p></div>
+      <div class="info-actions">
+        <a class="button" href="/">See our cakes</a>
+        <a class="button secondary" href="/contact.html">Get in touch</a>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { getJson, el } from '/js/common.js';
+
+    const story = document.getElementById('story');
+    try {
+      const shop = await getJson('/api/shop');
+      document.getElementById('tagline').textContent = shop.tagline;
+      // One paragraph per line of the story in config.js.
+      const paragraphs = shop.story.split('\n').map((s) => s.trim()).filter(Boolean);
+      story.replaceChildren(...paragraphs.map((text) => el('p', { text })));
+    } catch {
+      story.replaceChildren(el('p', { text: 'Sorry, this page could not be loaded. Please refresh.' }));
+    }
+  </script>
+  <script type="module" src="/js/account.js"></script>
+  <script type="module" src="/js/nav.js"></script>
+</body>
+</html>
