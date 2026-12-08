@@ -101,7 +101,7 @@ class FakeEl {
   get allText() { return [this.textContent, ...this.children.map((c) => (typeof c === 'string' ? c : c.allText))].join(' '); }
 }
 
-const PAGE_IDS = ['track-form', 'ref', 'error', 'result', 'find', 'headline', 'explain', 'steps', 'details'];
+const PAGE_IDS = ['track-form', 'ref', 'error', 'result', 'find', 'headline', 'explain', 'steps', 'details', 'review-cta', 'review-link'];
 
 /** Builds a fake element for every id the script uses, with the classes written in track.html. */
 function pageElements() {
@@ -691,5 +691,56 @@ describe('track page: opened with ?ref= in the address', () => {
     assert.equal(page.fetchCalls.length, 0);
     assert.equal(page.els.ref.value, '<script>');
     assert.equal(page.els.error.textContent, NO_REF_ERROR);
+  });
+});
+
+// ================================================================ "Leave a review" button (2026-12-08)
+// Case IDs TRK-REV-* match docs/test-reports/2026-12-08-reviews-faq-policies.md.
+describe('track page: Leave a review button', () => {
+  test('TRK-REV-P-00 markup: hidden by default, a button linking to /reviews.html (works as a plain link)', () => {
+    assert.match(trackHtml, /<p id="review-cta" class="review-cta hidden"><a class="button" id="review-link" href="\/reviews.html">Leave a review<\/a><\/p>/);
+    const at = trackHtml.indexOf('id="review-cta"');
+    assert.ok(at > trackHtml.indexOf('<dl id="details">') && at < trackHtml.indexOf('</section>', trackHtml.indexOf('id="result"')),
+      'inside the result panel, after the details');
+  });
+
+  for (const fulfilment of ['pickup', 'delivery']) {
+    test(`TRK-REV-P-01 completed (${fulfilment}) → button shown, linking to /reviews.html?ref=<ref>#write`, async () => {
+      const page = await loadPage({ respond: respondWith({ status: 'completed', fulfilment }) });
+      await page.submit(REF);
+      assert.equal(page.els['review-cta'].hidden, false);
+      assert.equal(page.els['review-link'].href, `/reviews.html?ref=${REF}#write`);
+    });
+  }
+
+  for (const status of [...ORDER_STATUSES.filter((s) => s !== 'completed'), 'baking']) {
+    test(`TRK-REV-N-01 status "${status}" → no review button`, async () => {
+      const page = await loadPage({ respond: respondWith({ status }) });
+      await page.submit(REF);
+      assert.equal(page.els.result.hidden, false);
+      assert.equal(page.els['review-cta'].hidden, true);
+    });
+  }
+
+  test('TRK-REV-E-01 a completed lookup followed by a ready one hides the button again', async () => {
+    let status = 'completed';
+    const page = await loadPage({ respond: () => jsonResponse(200, apiBody({ status })) });
+    await page.submit(REF);
+    assert.equal(page.els['review-cta'].hidden, false);
+    status = 'ready';
+    await page.submit(REF);
+    assert.equal(page.els['review-cta'].hidden, true);
+  });
+
+  test('TRK-REV-E-02 the reference in the link is URL-encoded (whatever the API sends cannot add parameters)', async () => {
+    const odd = `${REF}&x=1#y`;
+    const page = await loadPage({ respond: respondWith({ status: 'completed', ref: odd }) });
+    await page.submit(REF);
+    assert.equal(page.els['review-link'].href, `/reviews.html?ref=${encodeURIComponent(odd)}#write`);
+  });
+
+  test('TRK-REV-E-03 opened with ?ref= for a completed order → the button shows straight away', async () => {
+    const page = await loadPage({ search: `?ref=${REF}`, respond: respondWith({ status: 'completed' }) });
+    assert.equal(page.els['review-cta'].hidden, false);
   });
 });

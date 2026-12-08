@@ -1,5 +1,5 @@
 // Hamburger menu in the customer page headers (test cycle 2026-12-08): public/js/nav.js, the header
-// markup on the eight customer pages, account.js inside the new header, and the menu CSS.
+// markup on the thirteen customer pages, account.js inside the new header, and the menu CSS.
 // The real header of each page is parsed into a tiny fake DOM and the real nav.js / account.js run
 // against it, with events that bubble up to `document` like in a browser. Case IDs match
 // docs/test-reports/2026-12-08-hamburger-menu.md; the About us / Contact us additions (two more
@@ -34,6 +34,12 @@ const PAGES = {
   'login.html': null,
   'about.html': '/about.html',
   'contact.html': '/contact.html',
+  // Footer-only pages (2026-12-08): the shared header, but they are not in the header menu, so none is marked.
+  'reviews.html': null,
+  'faq.html': null,
+  'privacy.html': null,
+  'terms.html': null,
+  'refunds.html': null,
 };
 const html = Object.fromEntries(Object.keys(PAGES).map((p) => [p, read(`public/${p}`)]));
 const headerOf = (page) => {
@@ -487,7 +493,7 @@ describe('NAV nav.js menu behaviour (fake DOM, real header markup)', () => {
 // ================================================================ header markup on every page
 const attrsOf = (tag) => Object.fromEntries([...tag.matchAll(/([a-z-]+)="([^"]*)"/g)].map(([, k, v]) => [k, v]));
 
-describe('HDR header markup on the eight customer pages', () => {
+describe('HDR header markup on the thirteen customer pages', () => {
   for (const [page, current] of Object.entries(PAGES)) {
     describe(page, () => {
       const { header, nav, toggle, panel, links } = loadPage(page);
@@ -607,7 +613,7 @@ describe('HDR header markup on the eight customer pages', () => {
     assert.equal(new Set(marked).size, marked.length, 'two pages mark the same link');
   });
 
-  test('HDR-E-02 all eight headers are identical apart from aria-current and the Log in link', () => {
+  test('HDR-E-02 all thirteen headers are identical apart from aria-current and the Log in link', () => {
     const norm = (page) => headerOf(page)
       .replace(/ aria-current="page"/, '')
       .replace(/\s*<a class="button small" id="account-link" href="\/login.html">Log in<\/a>/, '')

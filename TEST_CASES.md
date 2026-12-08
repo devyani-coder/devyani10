@@ -221,10 +221,57 @@ Details come from `SHOP_INFO` in `src/config.js`, which ships with empty contact
 | AC-07 | Screen reader | With NVDA/VoiceOver read the contact list | Icons are not read out; each card reads label then value, e.g. "Phone, +91 …, link" | |
 | AC-08 | Server down | Stop the server after opening the page, then refresh `/about.html` from cache or with the API blocked (DevTools → Network → block `/api/shop`) | "Sorry, this page could not be loaded. Please refresh." on both pages | |
 
+## Site footer (every customer page)
+
+The same five-column footer is on all 13 customer pages; `public/js/footer.js` fills in the contact rows, social links, review summary and year from `/api/shop`. For F-07 and F-08 use **made-up** sample details in a local copy of `src/config.js`, never commit them, and revert afterwards. Automated checks: `test/footer.test.js`.
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| F-01 | Desktop | At 1024 px or wider, open each of the 13 pages (`/`, `/specials.html`, `/track.html`, `/order.html`, `/confirmation.html?ref=<a real ref>`, `/login.html`, `/about.html`, `/contact.html`, `/reviews.html`, `/faq.html`, `/privacy.html`, `/terms.html`, `/refunds.html`) | Dark footer at the bottom with five columns side by side: Hours, Location & Contact · Quick Navigation · Newsletter & Socials · Trust & Ingredient Badges · Legal & Copyright | |
+| F-02 | Tablet | At 768 px wide, view `/` | Columns wrap onto two rows (3 + 2); nothing overlaps or is cut off | |
+| F-03 | Phone | At 375 px and 320 px, view `/` and `/order.html` | Two columns: Quick Navigation and Newsletter & Socials side by side; the contact, badges and legal columns full width; the two badges sit side by side and wrap if needed; no sideways scrolling | |
+| F-04 | Short page | On a tall window, open `/track.html` and `/login.html` | The footer touches the bottom of the window; no empty band below it | |
+| F-05 | Lead-time note | Open `/` and `/specials.html` | "Orders need at least 2 days' notice." is still shown centred in small grey text just above the dark footer, not inside it | |
+| F-06 | No contact details yet | With the shipped config, look at the footer | Contact column: only "Order a cake" and "Contact us"; socials column: "Follow us: coming soon." | |
+| F-07 | All details | Fill in all six sample details, restart, open `/order.html` | Contact column: Opening hours, Visit us, Phone, Email (in that order, label then value); socials: Instagram, then WhatsApp. Phone opens the dialler and Email a new email in the same tab; Instagram and WhatsApp open in a **new tab** | |
+| F-08 | Long details | Sample email of 60+ characters and a long address; view at 320 px | They wrap inside the footer; no sideways scrolling | |
+| F-09 | Contact API down | DevTools → Network → block `/api/shop`, reload `/` | Headings, links, badges and copyright still show; the contact rows and socials are simply missing; no error in the Console | |
+| F-10 | Links | Click each Quick Navigation link and "Order a cake" / "Contact us" | Each opens the same page as the header menu link with that name; no new tab | |
+| F-11 | Keyboard | Tab from the end of the page content through the footer | Focus visible on every footer link (outline and underline), in reading order: column 1, then Quick Navigation, then any social links | |
+| F-12 | Screen reader | NVDA (Insert+F7) or VoiceOver rotor → landmarks | A footer ("content info") landmark; a navigation landmark named "Quick Navigation" besides the header's "Main"; headings list shows the five footer headings as level 2 | |
+| F-13 | Year | Look at the copyright line; then turn JavaScript off and reload | "© <this year> Cake Shop. All rights reserved."; without JavaScript it shows 2026 and the rest of the footer is unchanged | |
+| F-14 | Order page layout | At 1024 px and 375 px, open `/order.html?cake=1` | The form and price summary look as before; the footer comes after the form, never over it | |
+| F-15 | Admin pages unchanged | Open `/admin`, `/admin/cakes`, `/admin/customers`, `/admin/reviews` | No footer; tables keep their full width (up to 1200 px) and are not squeezed. (`styles.css` now makes `body` a flex column on every page, so check this.) | |
+| F-16 | Zoom 200% | Zoom to 200% on `/` | The footer stays readable; columns stack, nothing overlaps | |
+
+## Reviews, FAQs and policy pages (`/reviews.html`, `/admin/reviews`, `/faq.html`, `/privacy.html`, `/terms.html`, `/refunds.html`)
+
+Use a **local** server with a throwaway database outside `data/` (set `DB_FILE` in `.env` to e.g. a file in your temp folder, delete it afterwards), never the live site or the real `data/cakes.db`. Make two orders and set them to Completed on `/admin`. Automated checks: `test/reviews.test.js`, `test/info-pages.test.js`, the TRK-REV cases in `test/track.test.js` and the FTR-REV cases in `test/footer.test.js`.
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| R-01 | Track → review | Open a completed order on `/track.html`, click "Leave a review" | `/reviews.html` opens at "Write a review" with the reference already filled in | |
+| R-02 | Button only when completed | Look up a New, Confirmed, Ready and Cancelled order on `/track.html` | No "Leave a review" button for any of them | |
+| R-03 | Send a review | Fill name, pick 4 stars, write 20+ characters, Send review | Green "Thank you! Your review will appear once we've read it."; the form empties; the review is **not** on the page yet | |
+| R-04 | Field errors | Send the empty form; then fill only the reference | Each empty field shows its own red message at once; nothing else is lost | |
+| R-05 | Not completed / unknown / twice | Send with a Ready order's reference; with a made-up reference; then twice for the same completed order | "You can review this order once it has been picked up or delivered."; "We couldn't find an order…"; "This order has already been reviewed. Thank you!" | |
+| R-06 | Whole link | Paste the full confirmation link (in capitals) into the reference box | Accepted like the bare reference | |
+| R-07 | Length limits | Type a long name and a long review | The name box stops at 60 characters and the review box at 600 | |
+| R-08 | Approve | On `/admin/reviews` (owner login) set the review to "Approved (shown)" | Row loses its coloured edge; `/reviews.html` shows "★ 4.0 out of 5 from 1 review", the stars, the comment and "name · cake · Month Year" | |
+| R-09 | Hide | Set it to "Hidden" | Gone from `/reviews.html`; summary back to "No reviews yet…" | |
+| R-10 | Average and plural | Approve a 5-star and a 4-star review | "★ 4.5 out of 5 from 2 reviews"; footer on every page: "★ 4.5 from 2 reviews" linking to `/reviews.html` | |
+| R-11 | Admin offline | On `/admin/reviews`, DevTools → Network → Offline, change a status | Alert "Could not change the status…"; the select is usable again and shows the saved status | |
+| R-12 | Admin nav | Open each admin page | Orders · Cakes · Customers · Reviews in the top bar; the current page is bold | |
+| R-13 | No private details | Approve a review and look at `/reviews.html` and its `/api/reviews` response | No order reference, customer's real name, email, phone or address anywhere | |
+| R-14 | FAQs | Open `/faq.html`, open each question | 11 questions; numbers filled in: 2 days, 90 days, sizes with +₹300/+₹600, ₹100 delivery, 40 characters. Block `/api/menu` and reload: numbers show "…" | |
+| R-15 | Policy pages | Open `/privacy.html`, `/terms.html`, `/refunds.html` | "Last updated 8 December 2026", a Contact us link, readable headings; facts match the shop (2 days' notice, 90 days, ₹100 delivery, one login cookie for 30 days, pay on pickup/delivery) | |
+| R-16 | Phone layout | At 375 px and 320 px open `/reviews.html` and `/faq.html` | Star choices wrap; long comments wrap; no sideways scrolling | |
+| R-17 | Keyboard | Tab through the review form; use arrow keys in the stars | Every field and star choice reachable; focus visible; Enter in a text box sends the form | |
+
 ## General
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
 | G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
 | G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
-| G-03 | Automated tests | Run `npm test` | All tests pass (1539 at the time of writing: 1537 pass, 2 todo for open bugs ACC-BUG-03 and IG-BUG-01) | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (2080 at the time of writing: 2078 pass, 2 todo for open bugs ACC-BUG-03 and REV-BUG-01) | |

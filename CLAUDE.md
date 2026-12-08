@@ -11,10 +11,27 @@ Keep it small and simple. Avoid adding features that weren't asked for.
 All limits and prices below come from `src/config.js`; change them there, not in page code.
 
 ### 0. Header and hamburger menu (customer pages)
-- Every customer page (menu, specials, order, confirmation, track, login, about, contact) has the same sticky header: logo on the left, then the "Log in" button (or "Hi, <name>" + "Log out"; not on the login page) and a ☰ menu button.
+- Every customer page (menu, specials, order, confirmation, track, login, about, contact, reviews, faq, privacy, terms, refunds) has the same sticky header: logo on the left, then the "Log in" button (or "Hi, <name>" + "Log out"; not on the login page) and a ☰ menu button.
 - The ☰ button opens a panel with **Our cakes** (`/`), **Special occasions**, **Track my order**, **About us** and **Contact us**; the current page's link has `aria-current="page"`. The bars turn into an ✕ while open. Escape, a click outside, tabbing out or choosing a link closes it (`public/js/nav.js`).
 - Under 480px wide the greeting is hidden (Log out stays) and the panel spans the screen under the header.
-- When adding a customer page, copy the header markup from an existing page and load `/js/nav.js` and `/js/account.js`.
+- When adding a customer page, copy the header and footer markup from an existing page and load `/js/nav.js`, `/js/account.js` and `/js/footer.js`.
+
+### 0b. Site footer (customer pages)
+- Every customer page ends with the same dark footer in five columns, headings only as the owner asked: **Hours, Location & Contact** (hours, address, phone, email from `SHOP_INFO.contact` when filled in, plus "Order a cake" and "Contact us" links), **Quick Navigation** (Our cakes, Special occasions, Track my order, Reviews, FAQs, About us, Contact us), **Newsletter & Socials** (Instagram and WhatsApp when filled in, otherwise "Follow us: coming soon."), **Trust & Ingredient Badges** ("Baked fresh to order", "Pay on pickup or delivery", and "★ 4.5 from 2 reviews" once approved reviews exist, else "Read customer reviews"), **Legal & Copyright** (Privacy policy, Terms of use, Refunds & cancellations, "© <year> Cake Shop. All rights reserved.").
+- The markup is static in each page; `public/js/footer.js` fills in the details and review summary from `GET /api/shop` and the year.
+- Only things that exist are shown. Not built yet (ask the owner first): newsletter signup, TikTok/Pinterest, pastries/breads/catering/gift cards, and claims such as eggless/vegan/gluten-free.
+
+### 0c. Reviews (`/reviews.html`, owner: `/admin/reviews`)
+- Only real customers can review: the form needs the reference of a **completed** order (the whole confirmation/track link works too), one review per order. Fields: name to show (max 60), rating 1–5 stars, comment (10–600 characters). Invisible characters are handled like cake names, so blank-looking text is refused. Rules in `src/reviews.js`.
+- New reviews are `pending`; the owner approves or hides them on `/admin/reviews` (same login, "Reviews" in the admin nav). Only `approved` reviews appear on `/reviews.html` (with the average and count) and in the footer summary. Never invent or seed reviews.
+- The track page shows "Leave a review" for completed orders, opening the form with the reference filled in.
+- Public output shows only name, rating, comment, cake and month; never the order reference, customer name, email or phone.
+- API: `GET /api/reviews`, `POST /api/reviews` (JSON only, else 415), `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id { status }` (`pending`, `approved`, `hidden`).
+
+### 0d. FAQs and policy pages
+- `/faq.html`: 11 questions and answers in folding sections. Numbers (notice, max days, sizes, delivery fee, message length) are filled in from `GET /api/menu`, so they follow `src/config.js`.
+- `/privacy.html`, `/terms.html`, `/refunds.html`: static text written from how the site actually works (data collected, one login cookie, pay on pickup/delivery, special-cake window, allergens). They are **drafts for the owner to review**; the 24-hour change/cancel and quality-complaint windows in the refunds page are suggestions, not settled shop policy. Update "Last updated" when the text changes, and keep them in line with the code.
+- The body is a flex column so the footer stays at the bottom of short pages. The menu and specials pages keep their "Orders need at least N days' notice." line as `<p class="lead-note" id="footer">`.
 
 ### 0a. About us (`/about.html`) and Contact us (`/contact.html`)
 - Both read `SHOP_INFO` in `src/config.js` through `GET /api/shop`; edit the text and details there.
@@ -78,7 +95,7 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - Table of orders sorted by date needed (soonest first): date, cake + size + message, name/email/phone, pickup/delivery + address, notes, total, status.
 - Filter: open orders (default; hides completed and cancelled), all orders, or new only.
 - Status can be changed per order: `new` → `confirmed` → `ready` → `completed`, or `cancelled`. New orders have a coloured left edge.
-- Links at the top switch between **Orders** (`/admin`), **Cakes** (`/admin/cakes`) and **Customers** (`/admin/customers`).
+- Links at the top switch between **Orders** (`/admin`), **Cakes** (`/admin/cakes`), **Customers** (`/admin/customers`) and **Reviews** (`/admin/reviews`).
 
 ### 5. Manage cakes (`/admin/cakes`)
 - Same login as the orders page. Lists every cake, including hidden ones, with price, menu status and number of orders.
@@ -123,11 +140,13 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - `src/cakes.js`: cake validation for the owner's cakes page (pure function) and its limits
 - `src/customers.js`: customer account rules and password hashing
 - `src/occasions.js`: special occasion dates (next occurrence, order window) and the special-cake date rule
+- `src/reviews.js`: review validation and its limits/statuses
 - `src/app.js`: `createApp({ db, adminPassword, now })`, all routes
-- `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`, `track.html` (order status lookup), `specials.html` (special occasions), `about.html` and `contact.html` (About us, Contact us), `login.html` + `js/login.js` (customer login and sign-up), `js/account.js` (header Log in button), `js/nav.js` (header hamburger menu); `images/` holds the cake photos
+- `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`, `track.html` (order status lookup), `specials.html` (special occasions), `about.html` and `contact.html` (About us, Contact us), `reviews.html`, `faq.html`, `privacy.html`, `terms.html`, `refunds.html`, `login.html` + `js/login.js` (customer login and sign-up), `js/account.js` (header Log in button), `js/nav.js` (header hamburger menu), `js/footer.js` (site footer details); `images/` holds the cake photos
 - `views/admin.html`: owner's orders page, served only at `/admin` behind HTTP Basic auth
 - `views/admin-cakes.html`: owner's cakes page, served only at `/admin/cakes` behind the same login
 - `views/admin-customers.html`: owner's customers page, served only at `/admin/customers` behind the same login
+- `views/admin-reviews.html`: owner's reviews page (approve/hide), served only at `/admin/reviews` behind the same login
 - `test/`: tests
 
 ## API

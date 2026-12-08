@@ -152,7 +152,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .ref { font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; word-break: break-all; }
 
 .hidden { display: none !important; }
-footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 24px 16px; }
+.lead-note { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 24px 16px; margin: 0; }
 
 /* Header: logo on the left, links and the Log in button on the right */
 .site-header .inner { gap: 16px; flex-wrap: wrap; }
@@ -255,3 +255,49 @@ html { scroll-padding-top: 90px; }
 .contact-text { display: flex; flex-direction: column; min-width: 0; }
 .contact-label { color: var(--muted); font-size: 0.85rem; }
 .contact-text a, .contact-text span:last-child { font-weight: 600; overflow-wrap: anywhere; }
+
+/* Site footer on every customer page (public/js/footer.js fills in contact details) */
+.site-footer { background: #3b2a24; color: #f3e6df; margin-top: 48px; font-size: 0.92rem; }
+.footer-inner {
+  max-width: 1000px; margin: 0 auto; padding: 36px 16px 28px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 28px 24px;
+}
+.footer-heading { font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; margin: 0 0 12px; }
+.footer-list, .footer-badges { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 8px; }
+.site-footer a { color: #f3e6df; text-decoration: none; }
+.site-footer a:hover, .site-footer a:focus-visible { color: #fff; text-decoration: underline; }
+.footer-label { color: #c9b3aa; }
+.footer-item a, .footer-item span { overflow-wrap: anywhere; }
+.footer-soon { color: #c9b3aa; }
+.footer-badges li { background: rgba(255, 255, 255, 0.08); border-radius: 999px; padding: 5px 12px; justify-self: start; }
+.footer-copy { margin: 0; color: #c9b3aa; }
+@media (max-width: 480px) {
+  .footer-inner { grid-template-columns: 1fr 1fr; padding-top: 28px; }
+  .footer-col:first-child, .footer-col:nth-child(4), .footer-col:last-child { grid-column: 1 / -1; }
+  .footer-badges { display: flex; flex-wrap: wrap; }
+}
+/* Keep the footer at the bottom of the window on short pages. */
+body { min-height: 100vh; display: flex; flex-direction: column; }
+body > main { flex: 1 0 auto; width: 100%; }
+.footer-reviews { margin: 4px 0 0; font-weight: 600; }
+
+/* Policy pages, FAQs and reviews */
+.policy h2 { font-size: 1.15rem; margin: 24px 0 6px; }
+.policy p, .policy li { line-height: 1.6; }
+.policy ul { padding-left: 20px; }
+.faq-list { display: grid; gap: 10px; }
+.faq { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0 16px; }
+.faq summary { cursor: pointer; font-weight: 600; padding: 14px 0; list-style-position: outside; }
+.faq[open] summary { color: var(--accent-dark); }
+.faq p { margin: 0 0 14px; }
+.review-list { list-style: none; padding: 0; margin: 0 0 28px; display: grid; gap: 12px; }
+.review { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.review-stars { color: #d99a1e; letter-spacing: 2px; font-size: 1.1rem; }
+.review-text { margin: 6px 0; overflow-wrap: anywhere; white-space: pre-line; }
+.review-meta { margin: 0; color: var(--muted); font-size: 0.88rem; }
+#review-form h2 { margin-top: 0; }
+.stars-input { display: flex; flex-wrap: wrap; gap: 8px; }
+.stars-input label { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; color: #d99a1e; cursor: pointer; }
+.stars-input input { accent-color: var(--accent); }
+.review-cta { margin: 16px 0 0; }
+.flash { color: var(--ok); }

@@ -760,7 +760,7 @@ async function menuAt(now, change) {
 // ================================================================ public/specials.html
 const SPECIALS_IMPORT = "import { getJson, moneyFormatter, formatDate, el } from '/js/common.js';";
 async function renderSpecials(menu) {
-  const ids = { status: new FakeNode('p'), occasions: new FakeNode('div'), footer: new FakeNode('footer') };
+  const ids = { status: new FakeNode('p'), occasions: new FakeNode('div'), footer: new FakeNode('p') };
   await runInlineScript('public/specials.html', SPECIALS_IMPORT, ids, async (url) => {
     assert.equal(url, '/api/menu');
     if (menu instanceof Error) throw menu;
@@ -893,7 +893,7 @@ describe('SPC-HDR "Special occasions" link in every customer page header', () =>
 // ================================================================ public/index.html banner
 const INDEX_IMPORT = "import { getJson, moneyFormatter, el } from '/js/common.js';";
 async function renderIndex(menu) {
-  const ids = { status: new FakeNode('p'), menu: new FakeNode('div'), footer: new FakeNode('footer') };
+  const ids = { status: new FakeNode('p'), menu: new FakeNode('div'), footer: new FakeNode('p') };
   await runInlineScript('public/index.html', INDEX_IMPORT, ids, async () => menu);
   assert.equal(ids.status.removed, true, `menu failed: ${ids.status.textContent}`);
   return ids;

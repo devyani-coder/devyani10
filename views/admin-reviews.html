@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Cake Shop – Reviews</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    main { max-width: 1200px; }
+    .admin-nav { display: flex; gap: 16px; }
+    .admin-nav a[aria-current] { font-weight: 700; color: var(--text); text-decoration: none; }
+    .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+    table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #faf1ec; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    tr.pending td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
+    td select { width: auto; padding: 5px 8px; }
+    .stars { color: #d99a1e; white-space: nowrap; }
+    .comment { white-space: pre-line; overflow-wrap: anywhere; max-width: 420px; }
+    .sub { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner">
+      <a class="logo" href="/">🎂 Cake <span>Shop</span></a>
+      <nav class="admin-nav"><a href="/admin">Orders</a><a href="/admin/cakes">Cakes</a><a href="/admin/customers">Customers</a><a href="/admin/reviews" aria-current="page">Reviews</a></nav>
+    </div>
+  </header>
+
+  <main>
+    <h1>Reviews</h1>
+    <p class="lead">Reviews from completed orders. New ones wait here until you approve them; only approved reviews show on the website. Hide one to take it down.</p>
+    <p id="status">Loading reviews…</p>
+    <div class="table-wrap hidden" id="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Review</th><th>Rating</th><th>Order</th><th>Written</th><th>Status</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script type="module">
+    import { el } from '/js/common.js';
+
+    const LABELS = { pending: 'Waiting for approval', approved: 'Approved (shown)', hidden: 'Hidden' };
+    const status = document.getElementById('status');
+
+    async function load() {
+      try {
+        const res = await fetch('/api/admin/reviews', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`Request failed (${res.status})`);
+        const { reviews, statuses, locale } = await res.json();
+        const when = (s) => new Date(`${s.replace(' ', 'T')}Z`).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+
+        document.getElementById('rows').replaceChildren(...reviews.map((r) => {
+          const select = el('select', { 'aria-label': `Status for review ${r.id}` });
+          for (const s of statuses) {
+            const opt = el('option', { value: s, text: LABELS[s] ?? s });
+            if (s === r.status) opt.selected = true;
+            select.append(opt);
+          }
+          select.addEventListener('change', async () => {
+            select.disabled = true;
+            const res = await fetch(`/api/admin/reviews/${r.id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: select.value }),
+            }).catch(() => null); // network failure is handled like an error response
+            select.disabled = false;
+            if (!res?.ok) {
+              select.value = r.status;
+              alert('Could not change the status. Please try again.');
+            }
+            await load();
+          });
+          return el('tr', { class: r.status },
+            el('td', {}, el('strong', { text: r.name }), el('div', { class: 'comment', text: r.comment })),
+            el('td', { class: 'stars', 'aria-label': `${r.rating} out of 5`, text: '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating) }),
+            el('td', {}, el('span', { text: r.cake_name }), el('br'), el('span', { class: 'sub', text: `by ${r.customer_name}` })),
+            el('td', { text: when(r.created_at) }),
+            el('td', {}, select),
+          );
+        }));
+
+        const waiting = reviews.filter((r) => r.status === 'pending').length;
+        if (reviews.length) {
+          status.textContent = `${reviews.length} review${reviews.length === 1 ? '' : 's'}, ${waiting} waiting for approval`;
+          document.getElementById('table-wrap').classList.remove('hidden');
+        } else {
+          status.textContent = 'No reviews yet. Customers can write one once their order is completed.';
+        }
+      } catch {
+        status.textContent = 'Sorry, the reviews could not be loaded. Please refresh the page.';
+      }
+    }
+    load();
+  </script>
+</body>
+</html>

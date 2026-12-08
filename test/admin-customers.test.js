@@ -431,9 +431,10 @@ describe('CUS-NAV admin navigation', () => {
     ['views/admin.html', '/admin'],
     ['views/admin-cakes.html', '/admin/cakes'],
     ['views/admin-customers.html', '/admin/customers'],
+    ['views/admin-reviews.html', '/admin/reviews'],
   ];
   for (const [file, current] of pages) {
-    test(`CUS-NAV-P-01 ${file}: Orders / Cakes / Customers in that order, aria-current only on ${current}`, () => {
+    test(`CUS-NAV-P-01 ${file}: Orders / Cakes / Customers / Reviews in that order, aria-current only on ${current}`, () => {
       const nav = read(file).match(/<nav class="admin-nav">([\s\S]*?)<\/nav>/)?.[1];
       assert.ok(nav, 'admin nav not found');
       const links = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].map(([, attrs, text]) => ({
@@ -443,6 +444,7 @@ describe('CUS-NAV admin navigation', () => {
         { href: '/admin', text: 'Orders', current: current === '/admin' },
         { href: '/admin/cakes', text: 'Cakes', current: current === '/admin/cakes' },
         { href: '/admin/customers', text: 'Customers', current: current === '/admin/customers' },
+        { href: '/admin/reviews', text: 'Reviews', current: current === '/admin/reviews' },
       ]);
     });
   }
@@ -450,7 +452,7 @@ describe('CUS-NAV admin navigation', () => {
   test('CUS-NAV-P-02 every nav link opens its page with the login', async () => {
     const srv = await startServer();
     try {
-      for (const [path, title] of [['/admin', 'Orders'], ['/admin/cakes', 'Manage cakes'], ['/admin/customers', 'Customers']]) {
+      for (const [path, title] of [['/admin', 'Orders'], ['/admin/cakes', 'Manage cakes'], ['/admin/customers', 'Customers'], ['/admin/reviews', 'Reviews']]) {
         const res = await fetch(`${srv.base}${path}`, { headers: ADMIN_AUTH });
         assert.equal(res.status, 200, path);
         assert.match(await res.text(), new RegExp(`<title>[^<]*${title}</title>`), path);

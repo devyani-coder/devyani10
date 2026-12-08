@@ -730,7 +730,7 @@ async function renderMenu(base) {
   const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
   const importLine = "import { getJson, moneyFormatter, el } from '/js/common.js';";
   assert.ok(script.includes(importLine), 'menu script import line changed');
-  const ids = { status: new FakeNode('p'), menu: new FakeNode('div'), footer: new FakeNode('footer') };
+  const ids = { status: new FakeNode('p'), menu: new FakeNode('div'), footer: new FakeNode('p') };
   const prev = globalThis.document;
   globalThis.document = { createElement: (t) => new FakeNode(t), getElementById: (id) => ids[id] };
   try {

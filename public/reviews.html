@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cake Shop – Reviews</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner">
+      <a class="logo" href="/">🎂 Cake <span>Shop</span></a>
+      <a class="button small" id="account-link" href="/login.html">Log in</a>
+      <nav class="site-nav" aria-label="Main">
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Open menu">
+          <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+        </button>
+        <ul class="menu-panel" id="site-menu">
+          <li><a href="/">Our cakes</a></li>
+          <li><a href="/specials.html">Special occasions</a></li>
+          <li><a href="/track.html">Track my order</a></li>
+          <li><a href="/about.html">About us</a></li>
+          <li><a href="/contact.html">Contact us</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="info-page">
+      <h1>Customer reviews</h1>
+      <p class="lead" id="summary">Loading reviews…</p>
+      <ul class="review-list" id="reviews"></ul>
+
+      <form id="review-form" class="panel" novalidate>
+        <h2 id="write">Write a review</h2>
+        <p class="hint">Reviews are for completed orders. We read each one before it appears here.</p>
+        <p class="form-error hidden" id="form-error" role="alert"></p>
+        <p class="flash hidden" id="thanks" role="status">Thank you! Your review will appear once we've read it.</p>
+        <div class="field" data-field="ref">
+          <label for="ref">Order reference <span class="hint">(from your confirmation page)</span></label>
+          <input type="text" id="ref" name="ref" autocomplete="off" spellcheck="false" required>
+        </div>
+        <div class="field" data-field="name">
+          <label for="name">Your name <span class="hint">(shown with your review)</span></label>
+          <input type="text" id="name" name="name" autocomplete="given-name" required>
+        </div>
+        <div class="field" data-field="rating">
+          <span class="label" id="rating-label">Rating</span>
+          <div class="stars-input" role="radiogroup" aria-labelledby="rating-label">
+            <label><input type="radio" name="rating" value="5"> ★★★★★</label>
+            <label><input type="radio" name="rating" value="4"> ★★★★</label>
+            <label><input type="radio" name="rating" value="3"> ★★★</label>
+            <label><input type="radio" name="rating" value="2"> ★★</label>
+            <label><input type="radio" name="rating" value="1"> ★</label>
+          </div>
+        </div>
+        <div class="field" data-field="comment">
+          <label for="comment">Your review</label>
+          <textarea id="comment" name="comment" rows="4" required></textarea>
+        </div>
+        <button class="button" type="submit" id="send">Send review</button>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <section class="footer-col" aria-labelledby="footer-contact-heading">
+        <h2 class="footer-heading" id="footer-contact-heading">Hours, Location &amp; Contact</h2>
+        <ul class="footer-list" id="footer-contact"></ul>
+        <ul class="footer-list">
+          <li><a href="/">Order a cake</a></li>
+          <li><a href="/contact.html">Contact us</a></li>
+        </ul>
+      </section>
+      <nav class="footer-col" aria-labelledby="footer-nav-heading">
+        <h2 class="footer-heading" id="footer-nav-heading">Quick Navigation</h2>
+        <ul class="footer-list">
+          <li><a href="/">Our cakes</a></li>
+          <li><a href="/specials.html">Special occasions</a></li>
+          <li><a href="/track.html">Track my order</a></li>
+          <li><a href="/reviews.html">Reviews</a></li>
+          <li><a href="/faq.html">FAQs</a></li>
+          <li><a href="/about.html">About us</a></li>
+          <li><a href="/contact.html">Contact us</a></li>
+        </ul>
+      </nav>
+      <section class="footer-col" aria-labelledby="footer-social-heading">
+        <h2 class="footer-heading" id="footer-social-heading">Newsletter &amp; Socials</h2>
+        <ul class="footer-list" id="footer-socials"></ul>
+      </section>
+      <section class="footer-col" aria-labelledby="footer-trust-heading">
+        <h2 class="footer-heading" id="footer-trust-heading">Trust &amp; Ingredient Badges</h2>
+        <ul class="footer-badges">
+          <li>🧁 Baked fresh to order</li>
+          <li>💵 Pay on pickup or delivery</li>
+        </ul>
+        <p class="footer-reviews" id="footer-reviews"><a href="/reviews.html">Read customer reviews</a></p>
+      </section>
+      <section class="footer-col" aria-labelledby="footer-legal-heading">
+        <h2 class="footer-heading" id="footer-legal-heading">Legal &amp; Copyright</h2>
+        <ul class="footer-list">
+          <li><a href="/privacy.html">Privacy policy</a></li>
+          <li><a href="/terms.html">Terms of use</a></li>
+          <li><a href="/refunds.html">Refunds &amp; cancellations</a></li>
+        </ul>
+        <p class="footer-copy">© <span id="footer-year">2026</span> Cake Shop. All rights reserved.</p>
+      </section>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { getJson, el } from '/js/common.js';
+
+    const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+    const summary = document.getElementById('summary');
+    try {
+      const data = await getJson('/api/reviews');
+      const when = (s) => new Date(`${s.replace(' ', 'T')}Z`).toLocaleDateString(data.locale, { month: 'long', year: 'numeric' });
+      summary.textContent = data.count
+        ? `★ ${Number(data.average).toFixed(1)} out of 5 from ${data.count} review${data.count === 1 ? '' : 's'}`
+        : 'No reviews yet. Be the first to tell us how your cake was!';
+      document.getElementById('reviews').replaceChildren(...data.reviews.map((r) => el('li', { class: 'review' },
+        el('div', { class: 'review-stars', 'aria-label': `${r.rating} out of 5 stars`, text: stars(r.rating) }),
+        el('p', { class: 'review-text', text: r.comment }),
+        el('p', { class: 'review-meta', text: `${r.name} · ${r.cake_name} · ${when(r.created_at)}` }),
+      )));
+      const form = document.getElementById('review-form');
+      form.elements.namedItem('name').maxLength = data.limits.nameMax; // form.name is the form's own name
+      form.comment.maxLength = data.limits.commentMax;
+    } catch {
+      summary.textContent = 'Sorry, reviews could not be loaded. Please refresh the page.';
+    }
+
+    // ---- Write a review ----
+    const form = document.getElementById('review-form');
+    const formError = document.getElementById('form-error');
+    const thanks = document.getElementById('thanks');
+    const send = document.getElementById('send');
+    const fromLink = new URLSearchParams(location.search).get('ref');
+    if (fromLink) form.ref.value = fromLink;
+
+    function clearErrors() {
+      formError.classList.add('hidden');
+      for (const f of form.querySelectorAll('.field')) {
+        f.classList.remove('has-error');
+        f.querySelector('.error-text')?.remove();
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearErrors();
+      thanks.classList.add('hidden');
+      send.disabled = true;
+      try {
+        const res = await fetch('/api/reviews', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (res.status === 201) {
+          form.reset();
+          thanks.classList.remove('hidden');
+        } else if (body.errors) {
+          for (const [name, msg] of Object.entries(body.errors)) {
+            const field = form.querySelector(`[data-field="${name}"]`);
+            field?.classList.add('has-error');
+            field?.append(el('div', { class: 'error-text', text: msg }));
+          }
+          formError.textContent = 'Please check the highlighted fields.';
+          formError.classList.remove('hidden');
+        } else {
+          throw new Error(body.error || 'failed');
+        }
+      } catch {
+        formError.textContent = 'Sorry, something went wrong. Please try again.';
+        formError.classList.remove('hidden');
+      }
+      send.disabled = false;
+    });
+  </script>
+  <script type="module" src="/js/account.js"></script>
+  <script type="module" src="/js/nav.js"></script>
+  <script type="module" src="/js/footer.js"></script>
+</body>
+</html>

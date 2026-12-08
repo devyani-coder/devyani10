@@ -48,6 +48,17 @@ const SCHEMA = `
     created_at     TEXT    NOT NULL DEFAULT (datetime('now'))
   );
 
+  -- Customer reviews: one per completed order, shown once the owner approves it.
+  CREATE TABLE IF NOT EXISTS reviews (
+    id             INTEGER PRIMARY KEY,
+    order_id       INTEGER NOT NULL UNIQUE REFERENCES orders(id),
+    name           TEXT    NOT NULL,
+    rating         INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment        TEXT    NOT NULL,
+    status         TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'hidden')),
+    created_at     TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+
   -- Logged-in browsers. Only a SHA-256 of the cookie token is stored.
   CREATE TABLE IF NOT EXISTS customer_sessions (
     token_hash     TEXT    PRIMARY KEY,

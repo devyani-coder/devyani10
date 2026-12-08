@@ -21,11 +21,13 @@ import { upcomingOccasions } from './occasions.js';
 import { validateOrder, localDate } from './orders.js';
 import { validateCake, withoutIgnorable, CAKE_LIMITS } from './cakes.js';
 import { validateRegistration, validateLogin, hashPassword, checkPassword, CUSTOMER_LIMITS } from './customers.js';
+import { validateReview, REVIEW_LIMITS, REVIEW_STATUSES } from './reviews.js';
 
 const publicDir = fileURLToPath(new URL('../public', import.meta.url));
 const adminPage = fileURLToPath(new URL('../views/admin.html', import.meta.url));
 const adminCakesPage = fileURLToPath(new URL('../views/admin-cakes.html', import.meta.url));
 const adminCustomersPage = fileURLToPath(new URL('../views/admin-customers.html', import.meta.url));
+const adminReviewsPage = fileURLToPath(new URL('../views/admin-reviews.html', import.meta.url));
 
 const SESSION_COOKIE = 'cake_session';
 const DAY_MS = 86_400_000;
@@ -117,6 +119,24 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
              (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS order_count,
              (SELECT MAX(o.created_at) FROM orders o WHERE o.customer_id = c.id) AS last_order_at
       FROM customers c ORDER BY c.id DESC`),
+    // Reviews. The public only ever sees approved ones, without order details.
+    approvedReviews: db.prepare(`
+      SELECT r.name, r.rating, r.comment, r.created_at, c.name AS cake_name
+      FROM reviews r JOIN orders o ON o.id = r.order_id JOIN cakes c ON c.id = o.cake_id
+      WHERE r.status = 'approved' ORDER BY r.id DESC`),
+    reviewSummary: db.prepare(
+      "SELECT COUNT(*) AS count, ROUND(AVG(rating), 1) AS average FROM reviews WHERE status = 'approved'",
+    ),
+    orderForReview: db.prepare(`
+      SELECT o.id, o.status, (SELECT 1 FROM reviews r WHERE r.order_id = o.id) AS reviewed
+      FROM orders o WHERE o.ref = ?`),
+    insertReview: db.prepare('INSERT INTO reviews (order_id, name, rating, comment) VALUES (?, ?, ?, ?)'),
+    allReviews: db.prepare(`
+      SELECT r.id, r.name, r.rating, r.comment, r.status, r.created_at,
+             o.ref, o.customer_name, c.name AS cake_name
+      FROM reviews r JOIN orders o ON o.id = r.order_id JOIN cakes c ON c.id = o.cake_id
+      ORDER BY (r.status = 'pending') DESC, r.id DESC`),
+    setReviewStatus: db.prepare('UPDATE reviews SET status = ? WHERE id = ?'),
   };
 
   // ---- Owner-only routes (HTTP Basic auth; any username, password = ADMIN_PASSWORD) ----
@@ -137,6 +157,7 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
   app.get('/admin', requireAdmin, (req, res) => res.sendFile(adminPage));
   app.get('/admin/cakes', requireAdmin, (req, res) => res.sendFile(adminCakesPage));
   app.get('/admin/customers', requireAdmin, (req, res) => res.sendFile(adminCustomersPage));
+  app.get('/admin/reviews', requireAdmin, (req, res) => res.sendFile(adminReviewsPage));
   app.use('/api/admin', requireAdmin);
 
   // Browsers send Basic-auth credentials automatically, even on requests started by
@@ -182,6 +203,21 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
   app.get('/api/admin/customers', (req, res) => {
     res.set('Cache-Control', 'no-store');
     res.json({ customers: q.allCustomers.all(), locale: LOCALE });
+  });
+
+  app.get('/api/admin/reviews', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ reviews: q.allReviews.all(), statuses: REVIEW_STATUSES, locale: LOCALE });
+  });
+
+  app.patch('/api/admin/reviews/:id', (req, res) => {
+    const id = Number(req.params.id);
+    const status = req.body?.status;
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid review id.' });
+    if (!REVIEW_STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid status.' });
+    const { changes } = q.setReviewStatus.run(status, id);
+    if (changes === 0) return res.status(404).json({ error: 'Review not found.' });
+    res.json({ ok: true });
   });
 
   app.get('/api/admin/cakes', (req, res) => {
@@ -341,7 +377,37 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
       tagline: SHOP_INFO.tagline,
       story: SHOP_INFO.story,
       contact: contactRows(SHOP_INFO.contact),
+      reviews: q.reviewSummary.get(), // { count, average } of approved reviews, for the footer
     });
+  });
+
+  // ---- Reviews (/reviews.html) ----
+  app.get('/api/reviews', (req, res) => {
+    res.json({ reviews: q.approvedReviews.all(), ...q.reviewSummary.get(), limits: REVIEW_LIMITS, locale: LOCALE });
+  });
+
+  // Changes must be JSON, like the account and admin APIs, so other websites can't post plain forms.
+  app.post('/api/reviews', (req, res) => {
+    if (!req.is('application/json')) return res.status(415).json({ error: 'Send JSON.' });
+    const result = validateReview(req.body);
+    if (result.errors) return res.status(400).json({ errors: result.errors });
+    const r = result.review;
+    const order = q.orderForReview.get(r.ref);
+    if (!order) {
+      return res.status(400).json({ errors: { ref: "We couldn't find an order with that reference. Please check it and try again." } });
+    }
+    if (order.status !== 'completed') {
+      return res.status(400).json({ errors: { ref: 'You can review this order once it has been picked up or delivered.' } });
+    }
+    const already = { errors: { ref: 'This order has already been reviewed. Thank you!' } };
+    if (order.reviewed) return res.status(400).json(already);
+    try {
+      q.insertReview.run(order.id, r.name, r.rating, r.comment);
+    } catch (err) {
+      if (/UNIQUE/.test(err.message)) return res.status(400).json(already); // two at once
+      throw err;
+    }
+    res.status(201).json({ ok: true });
   });
 
   // ---- Public API ----

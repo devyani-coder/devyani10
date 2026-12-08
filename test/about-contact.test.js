@@ -78,7 +78,8 @@ const FULL_ROWS = [
 describe('SHOP GET /api/shop', () => {
   test('SHOP-P-01 shipped config: name, tagline, story from SHOP_INFO and no contact rows (details ship empty)', async () => {
     const body = await shop();
-    assert.deepEqual(Object.keys(body), ['name', 'tagline', 'story', 'contact']);
+    assert.deepEqual(Object.keys(body), ['name', 'tagline', 'story', 'contact', 'reviews']);
+    assert.deepEqual(body.reviews, { count: 0, average: null }, 'a new shop has no approved reviews');
     assert.equal(body.name, ORIGINAL.name);
     assert.equal(body.tagline, ORIGINAL.tagline);
     assert.equal(body.story, ORIGINAL.story);

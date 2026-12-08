@@ -24,6 +24,8 @@ export const withoutIgnorable = (s) => s.replace(IGNORABLE, '');
 
 const str = (v) => (typeof v === 'string' ? v.replace(INVISIBLE, '').trim() : '');
 const isBlank = (s) => !withoutIgnorable(s).trim();
+// The same cleaning for other text people type that is shown on the site (review names and comments).
+export { str as cleanText, isBlank as isBlankText };
 
 /**
  * Checks a cake sent from the owner's cakes page.
