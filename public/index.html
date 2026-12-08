@@ -8,7 +8,7 @@
 </head>
 <body>
   <header class="site-header">
-    <div class="inner"><a class="logo" href="/">🎂 Cake <span>Shop</span></a><a href="/track.html">Track my order</a><a class="button small" id="account-link" href="/login.html">Log in</a></div>
+    <div class="inner"><a class="logo" href="/">🎂 Cake <span>Shop</span></a><a href="/specials.html">Special occasions</a><a href="/track.html">Track my order</a><a class="button small" id="account-link" href="/login.html">Log in</a></div>
   </header>
 
   <main>
@@ -30,6 +30,16 @@
       const money = moneyFormatter(menu.currency, menu.locale);
       document.getElementById('footer').textContent = `Orders need at least ${menu.minLeadDays} days' notice.`;
       const grid = document.getElementById('menu');
+
+      // Point to the next occasion that has special cakes customers can order now.
+      const next = menu.occasions.find((o) => o.orderable && menu.specials.some((c) => c.occasion === o.key));
+      if (next) {
+        grid.before(el('div', { class: 'specials-banner' },
+          el('span', {}, el('strong', { text: `${next.emoji} ${next.name} specials are here` }), ' – new cakes for the season.'),
+          el('a', { class: 'button small', href: `/specials.html#${next.key}`, text: 'See special occasions' }),
+        ));
+      }
+
       for (const cake of menu.cakes) {
         const photo = el('div', { class: 'cake-photo' });
         if (cake.image_url) photo.append(el('img', { src: cake.image_url, alt: cake.name, loading: 'lazy' }));

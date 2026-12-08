@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cake Shop – Special occasions</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner"><a class="logo" href="/">🎂 Cake <span>Shop</span></a><a href="/specials.html" aria-current="page">Special occasions</a><a href="/track.html">Track my order</a><a class="button small" id="account-link" href="/login.html">Log in</a></div>
+  </header>
+
+  <main>
+    <h1>Special occasions</h1>
+    <p class="lead">New cakes made only for the season's big days. Order early: each special is baked for the week before its occasion.</p>
+    <p id="status">Loading specials…</p>
+    <div id="occasions"></div>
+  </main>
+
+  <footer id="footer"></footer>
+
+  <script type="module" src="/js/account.js"></script>
+  <script type="module">
+    import { getJson, moneyFormatter, formatDate, el } from '/js/common.js';
+
+    const status = document.getElementById('status');
+    try {
+      const menu = await getJson('/api/menu');
+      const money = moneyFormatter(menu.currency, menu.locale);
+      // "18 December" style, for the order window.
+      const short = (d) => {
+        const [y, m, day] = d.split('-').map(Number);
+        return new Date(y, m - 1, day).toLocaleDateString(menu.locale, { day: 'numeric', month: 'long' });
+      };
+      document.getElementById('footer').textContent = `Orders need at least ${menu.minLeadDays} days' notice.`;
+      // Earliest date that can be ordered at all; a window that started earlier is shown from here (like the order form).
+      const [ty, tm, td] = menu.today.split('-').map(Number);
+      const earliest = new Date(Date.UTC(ty, tm - 1, td + menu.minLeadDays)).toISOString().slice(0, 10);
+
+      const sections = [];
+      for (const occ of menu.occasions) {
+        const cakes = menu.specials.filter((c) => c.occasion === occ.key);
+        if (!cakes.length) continue;
+
+        const when = occ.orderable
+          ? el('p', { class: 'occasion-when open', text: `Order now for ${short(occ.from > earliest ? occ.from : earliest)} – ${short(occ.date)}` })
+          : el('p', { class: 'occasion-when soon', text: `Coming soon · orders open ${formatDate(occ.ordersOpen, menu.locale)}` });
+
+        const grid = el('div', { class: 'menu-grid' });
+        for (const cake of cakes) {
+          const photo = el('div', { class: 'cake-photo' });
+          if (cake.image_url) photo.append(el('img', { src: cake.image_url, alt: cake.name, loading: 'lazy' }));
+          else photo.textContent = occ.emoji;
+
+          const action = occ.orderable
+            ? el('a', { class: 'button', href: `/order.html?cake=${cake.id}`, text: 'Order this cake' })
+            : el('span', { class: 'button disabled', 'aria-disabled': 'true', text: 'Coming soon' });
+
+          grid.append(el('article', { class: 'cake-card' },
+            photo,
+            el('div', { class: 'cake-body' },
+              el('span', { class: 'tag', text: occ.orderable ? 'New launch' : 'Coming soon' }),
+              el('h3', { text: cake.name }),
+              el('p', { text: cake.description }),
+              el('div', { class: 'price', text: `From ${money(cake.base_price_cents)}` }),
+              action,
+            ),
+          ));
+        }
+
+        sections.push(el('section', { class: 'occasion', id: occ.key },
+          el('h2', { text: `${occ.emoji} ${occ.name}` }),
+          el('p', { class: 'occasion-date', text: formatDate(occ.date, menu.locale) }),
+          el('p', { class: 'occasion-blurb', text: occ.blurb }),
+          when,
+          grid,
+        ));
+      }
+
+      document.getElementById('occasions').replaceChildren(...sections);
+      if (sections.length) status.remove();
+      else status.textContent = 'No special cakes right now. Check back soon!';
+    } catch {
+      status.textContent = 'Sorry, the specials could not be loaded. Please refresh the page.';
+    }
+  </script>
+</body>
+</html>

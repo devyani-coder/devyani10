@@ -12,7 +12,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { openDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { validateCake, CAKE_LIMITS } from '../src/cakes.js';
-import { STARTER_CAKES } from '../src/config.js';
+import { STARTER_CAKES, SPECIAL_CAKES } from '../src/config.js';
 import { moneyFormatter, el } from '../public/js/common.js';
 
 const PASSWORD = 'test-secret';
@@ -263,7 +263,11 @@ describe('recipe routes', () => {
     const cakes = await adminCakes();
     assert.deepEqual(
       cakes.map((c) => [c.id, c.image_url, c.recipe]),
-      STARTER_CAKES.map((c, i) => [i + 1, c.imageUrl, c.recipe]),
+      [
+        ...STARTER_CAKES.map((c, i) => [i + 1, c.imageUrl, c.recipe]),
+        // Special cakes are seeded without a photo or recipe.
+        ...SPECIAL_CAKES.map((c, i) => [STARTER_CAKES.length + i + 1, null, '']),
+      ],
     );
   });
 
@@ -497,7 +501,7 @@ describe('MIG an old database without the recipe column', () => {
     db.close();
   });
 
-  test('MIG-P-03 existing orders, their totals and statuses are kept, and no cakes are added', () => {
+  test('MIG-P-03 existing orders, their totals and statuses are kept; only the special cakes are added after them', () => {
     const db = openDb(makeOldDb());
     assert.deepEqual(
       db.prepare('SELECT ref, cake_id, total_cents, status FROM orders ORDER BY id').all().map((o) => ({ ...o })),
@@ -506,8 +510,11 @@ describe('MIG an old database without the recipe column', () => {
         { ref: 'ref-b', cake_id: 7, total_cents: 97500, status: 'new' },
       ],
     );
-    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM cakes').get().n, STARTER_CAKES.length + 1);
-    assert.deepEqual(rows(db).map((c) => c.base_price_cents), [...STARTER_CAKES.map((c) => c.basePriceCents), 87500]);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM cakes').get().n, STARTER_CAKES.length + 1 + SPECIAL_CAKES.length);
+    assert.deepEqual(
+      rows(db).map((c) => c.base_price_cents),
+      [...STARTER_CAKES.map((c) => c.basePriceCents), 87500, ...SPECIAL_CAKES.map((c) => c.basePriceCents)],
+    );
     db.close();
   });
 
@@ -598,11 +605,12 @@ describe('MIG an old database without the recipe column', () => {
     db.close();
   });
 
-  test('MIG-E-06 an old file with an empty cakes table is seeded with photos and recipes', () => {
+  // Also guards SPC-BUG-01: the occasion upgrade inserted the specials first, so the starter cakes were never seeded.
+  test('MIG-E-06 an old file with an empty cakes table is seeded with photos and recipes, then the specials', () => {
     const db = openDb(makeOldDb({ cakes: false }));
     assert.deepEqual(
       rows(db).map((r) => [r.name, r.image_url, r.recipe]),
-      STARTER_CAKES.map((c) => [c.name, c.imageUrl, c.recipe]),
+      [...STARTER_CAKES.map((c) => [c.name, c.imageUrl, c.recipe]), ...SPECIAL_CAKES.map((c) => [c.name, null, ''])],
     );
     db.close();
   });
@@ -701,6 +709,9 @@ class FakeNode {
   }
   remove() {
     this.removed = true;
+  }
+  before(...nodes) {
+    this.inserted = (this.inserted ?? []).concat(nodes); // the specials banner is placed before the grid
   }
   find(pred) {
     for (const c of this.children) {

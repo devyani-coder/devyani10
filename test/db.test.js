@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../src/db.js';
-import { STARTER_CAKES } from '../src/config.js';
+import { STARTER_CAKES, SPECIAL_CAKES } from '../src/config.js';
 
 const cleanup = [];
 afterEach(() => {
@@ -28,20 +28,26 @@ const insertOrder = (db, overrides = {}) => {
 };
 
 describe('DB-P-01 a new in-memory database', () => {
-  test('is seeded with the six starter cakes in order, all on the menu, with their photo and recipe', () => {
+  test('is seeded with the six starter cakes in order (photo, recipe, no occasion), then the special cakes', () => {
     const db = openDb(':memory:');
     const rows = db
-      .prepare('SELECT id, name, description, flavour, base_price_cents, available, image_url, recipe FROM cakes ORDER BY id')
+      .prepare('SELECT id, name, description, flavour, base_price_cents, available, image_url, recipe, occasion FROM cakes ORDER BY id')
       .all();
     assert.deepEqual(
       rows.map((r) => ({ ...r })),
-      STARTER_CAKES.map((c, i) => ({
-        id: i + 1, name: c.name, description: c.description, flavour: c.flavour, base_price_cents: c.basePriceCents,
-        available: 1, image_url: c.imageUrl, recipe: c.recipe,
-      })),
+      [
+        ...STARTER_CAKES.map((c, i) => ({
+          id: i + 1, name: c.name, description: c.description, flavour: c.flavour, base_price_cents: c.basePriceCents,
+          available: 1, image_url: c.imageUrl, recipe: c.recipe, occasion: null,
+        })),
+        ...SPECIAL_CAKES.map((c, i) => ({
+          id: STARTER_CAKES.length + i + 1, name: c.name, description: c.description, flavour: c.flavour,
+          base_price_cents: c.basePriceCents, available: 1, image_url: null, recipe: '', occasion: c.occasion,
+        })),
+      ],
     );
     assert.deepEqual(
-      rows.map((r) => r.base_price_cents / 100),
+      rows.slice(0, STARTER_CAKES.length).map((r) => r.base_price_cents / 100),
       [850, 800, 950, 750, 900, 990],
     );
     db.close();
@@ -68,7 +74,7 @@ describe('DB-P-02 a database file', () => {
     assert.ok(existsSync(file));
 
     const second = openDb(file);
-    assert.equal(second.prepare('SELECT COUNT(*) AS n FROM cakes').get().n, STARTER_CAKES.length);
+    assert.equal(second.prepare('SELECT COUNT(*) AS n FROM cakes').get().n, STARTER_CAKES.length + SPECIAL_CAKES.length);
     assert.equal(second.prepare('SELECT name FROM cakes WHERE id = 1').get().name, 'Renamed');
     assert.equal(second.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 1);
     second.close();

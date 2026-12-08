@@ -21,13 +21,24 @@ try {
 }
 
 const money = moneyFormatter(menu.currency, menu.locale);
-const cakesById = new Map(menu.cakes.map((c) => [String(c.id), c]));
+const specials = menu.specials ?? [];
+const occasions = menu.occasions ?? [];
+const cakesById = new Map([...menu.cakes, ...specials].map((c) => [String(c.id), c]));
+const occasionByKey = new Map(occasions.map((o) => [o.key, o]));
 
-// Cake dropdown, preselected from ?cake=
+// Cake dropdown, preselected from ?cake=. Special-occasion cakes are listed under their
+// occasion, but only for occasions within the order window.
 const cakeSelect = form.cakeId;
 for (const c of menu.cakes) cakeSelect.append(el('option', { value: c.id, text: c.name }));
+for (const occ of occasions.filter((o) => o.orderable)) {
+  const group = specials.filter((c) => c.occasion === occ.key);
+  if (group.length) {
+    cakeSelect.append(el('optgroup', { label: `${occ.emoji} ${occ.name} specials` },
+      ...group.map((c) => el('option', { value: c.id, text: c.name }))));
+  }
+}
 const wanted = new URLSearchParams(location.search).get('cake');
-if (wanted && cakesById.has(wanted)) cakeSelect.value = wanted;
+if (wanted && cakeSelect.querySelector(`option[value="${CSS.escape(wanted)}"]`)) cakeSelect.value = wanted;
 
 // Sizes
 const sizesBox = document.getElementById('sizes');
@@ -42,9 +53,32 @@ Object.entries(menu.sizes).forEach(([key, s], i) => {
 form.message.maxLength = menu.maxMessageLength;
 document.getElementById('msg-max').textContent = menu.maxMessageLength;
 const earliest = addDays(menu.today, menu.minLeadDays);
-form.neededOn.min = earliest;
-form.neededOn.max = addDays(menu.today, menu.maxLeadDays);
-document.getElementById('date-hint').textContent = `(at least ${menu.minLeadDays} days from today)`;
+const latest = addDays(menu.today, menu.maxLeadDays);
+const dateHint = document.getElementById('date-hint');
+const shortDate = (d) => {
+  const [y, m, day] = d.split('-').map(Number);
+  return new Date(y, m - 1, day).toLocaleDateString(menu.locale, { day: 'numeric', month: 'long' });
+};
+
+// Special cakes can only be chosen for the week before their occasion (the server checks this too).
+function applyDateLimits() {
+  const occ = occasionByKey.get(cakesById.get(cakeSelect.value)?.occasion);
+  if (!occ) {
+    form.neededOn.min = earliest;
+    form.neededOn.max = latest;
+    dateHint.textContent = `(at least ${menu.minLeadDays} days from today)`;
+    return;
+  }
+  const min = occ.from > earliest ? occ.from : earliest;
+  form.neededOn.min = min;
+  form.neededOn.max = occ.date;
+  dateHint.textContent = `(${occ.name} cakes: ${shortDate(min)} – ${shortDate(occ.date)})`;
+  if (!form.neededOn.value || form.neededOn.value < min || form.neededOn.value > occ.date) {
+    form.neededOn.value = occ.date;
+  }
+}
+cakeSelect.addEventListener('change', applyDateLimits);
+applyDateLimits();
 document.getElementById('delivery-fee').textContent = `(+${money(menu.deliveryFeeCents)})`;
 
 const addressField = document.getElementById('address-field');

@@ -28,6 +28,7 @@
     .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
     .badge.on { background: #e3f3ea; color: var(--ok); }
     .badge.off { background: #f1e6e3; color: var(--muted); }
+    .badge.special { background: #fbe8d3; color: var(--accent-dark); margin-left: 6px; }
     tr.unavailable td:not(:last-child) { opacity: 0.6; }
     .flash { color: var(--ok); margin: 0 0 12px; }
     .counter { float: right; }
@@ -107,6 +108,7 @@
     let limits = {};
     let money = (c) => String(c);
     let editingId = null;
+    let occasionByKey = new Map();
 
     async function load() {
       try {
@@ -114,6 +116,7 @@
         if (!res.ok) throw new Error(res.status);
         const data = await res.json();
         cakes = data.cakes;
+        occasionByKey = new Map((data.occasions ?? []).map((o) => [o.key, o]));
         limits = data.limits;
         money = moneyFormatter(data.currency, data.locale);
         form.name.maxLength = limits.nameMax;
@@ -140,7 +143,13 @@
         edit.addEventListener('click', () => startEdit(c));
 
         return el('tr', { class: [c.available ? '' : 'unavailable', c.id === editingId ? 'editing' : ''].join(' ') },
-          el('td', {}, el('strong', { text: c.name }), el('br'), el('span', { class: 'sub', text: `${c.flavour} · ${c.description}` })),
+          el('td', {},
+            el('strong', { text: c.name }),
+            // Special-occasion cakes show on /specials.html instead of the main menu.
+            c.occasion ? el('span', { class: 'badge special', text: occasionByKey.has(c.occasion)
+              ? `${occasionByKey.get(c.occasion).emoji} ${occasionByKey.get(c.occasion).name} special`
+              : 'Special' }) : null,
+            el('br'), el('span', { class: 'sub', text: `${c.flavour} · ${c.description}` })),
           el('td', { text: money(c.base_price_cents) }),
           el('td', {}, el('span', { class: `badge ${c.available ? 'on' : 'off'}`, text: c.available ? 'On menu' : 'Hidden' })),
           el('td', { text: String(c.order_count) }),

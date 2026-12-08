@@ -5,6 +5,7 @@ import {
   MAX_LEAD_DAYS,
   MAX_MESSAGE_LENGTH,
 } from './config.js';
+import { specialDateError } from './occasions.js';
 
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 
@@ -66,6 +67,10 @@ export function validateOrder(input, { findCake, today }) {
     errors.neededOn = `We need at least ${MIN_LEAD_DAYS} days' notice. The earliest date is ${earliest}.`;
   } else if (neededOn > latest) {
     errors.neededOn = `Orders can be placed up to ${MAX_LEAD_DAYS} days ahead.`;
+  } else if (cake?.available && cake.occasion) {
+    // Special-occasion cakes are only made for the week before their occasion.
+    const specialError = specialDateError(cake.occasion, neededOn, today);
+    if (specialError) errors.neededOn = specialError;
   }
 
   const fulfilment = str(body.fulfilment);

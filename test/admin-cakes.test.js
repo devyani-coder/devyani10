@@ -4,7 +4,7 @@ import { openDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { addDays } from '../src/orders.js';
 import { CAKE_LIMITS } from '../src/cakes.js';
-import { SIZES, MIN_LEAD_DAYS, ORDER_STATUSES, STARTER_CAKES, CURRENCY, LOCALE } from '../src/config.js';
+import { SIZES, MIN_LEAD_DAYS, ORDER_STATUSES, STARTER_CAKES, SPECIAL_CAKES, OCCASIONS, CURRENCY, LOCALE } from '../src/config.js';
 
 const PASSWORD = 'test-secret';
 // Local-time constructor so localDate(now()) is '2026-06-15' in every timezone.
@@ -18,6 +18,9 @@ const JSON_HEADERS = { 'content-type': 'application/json' };
 // Seeded ids follow STARTER_CAKES order (1-based).
 const RED_VELVET_ID = STARTER_CAKES.findIndex((c) => c.name === 'Red Velvet') + 1;
 const CHOCOLATE_ID = 1;
+
+// Every new database seeds the starter cakes, then the special-occasion cakes (ids continue).
+const SEEDED_CAKES = STARTER_CAKES.length + SPECIAL_CAKES.length;
 
 const MSG_NAME_TAKEN = 'Another cake already has this name.';
 
@@ -149,7 +152,7 @@ describe('admin cakes authentication', () => {
       });
       assert.equal(res.status, 401);
       assert.equal(await res.text(), 'Login required.');
-      assert.equal(cakeCount(), STARTER_CAKES.length);
+      assert.equal(cakeCount(), SEEDED_CAKES);
       assert.equal(cakeRow(CHOCOLATE_ID).name, STARTER_CAKES[0].name);
     });
   }
@@ -165,7 +168,7 @@ describe('admin cakes authentication', () => {
         body: method === 'GET' ? undefined : JSON.stringify(validCake()),
       });
       assert.equal(res.status, 401);
-      assert.equal(cakeCount(), STARTER_CAKES.length);
+      assert.equal(cakeCount(), SEEDED_CAKES);
     });
   }
 
@@ -187,14 +190,18 @@ describe('admin cakes authentication', () => {
 });
 
 describe('GET /api/admin/cakes', () => {
-  test('lists every starter cake with available as a boolean and limits/currency/locale', async () => {
+  test('lists every starter and special cake with available as a boolean, occasion and limits/currency/locale', async () => {
     const res = await fetch(`${srv.base}/api/admin/cakes`, { headers: ADMIN_AUTH });
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.deepEqual(
-      body.cakes.map((c) => [c.id, c.name, c.description, c.flavour, c.base_price_cents, c.available, c.order_count]),
-      STARTER_CAKES.map((c, i) => [i + 1, c.name, c.description, c.flavour, c.basePriceCents, true, 0]),
+      body.cakes.map((c) => [c.id, c.name, c.description, c.flavour, c.base_price_cents, c.available, c.order_count, c.occasion]),
+      [
+        ...STARTER_CAKES.map((c, i) => [i + 1, c.name, c.description, c.flavour, c.basePriceCents, true, 0, null]),
+        ...SPECIAL_CAKES.map((c, i) => [STARTER_CAKES.length + i + 1, c.name, c.description, c.flavour, c.basePriceCents, true, 0, c.occasion]),
+      ],
     );
+    assert.deepEqual(body.occasions, OCCASIONS.map(({ key, name, emoji }) => ({ key, name, emoji })));
     assert.deepEqual(body.limits, CAKE_LIMITS);
     assert.equal(body.currency, CURRENCY);
     assert.equal(body.locale, LOCALE);
@@ -203,7 +210,7 @@ describe('GET /api/admin/cakes', () => {
   test('includes unavailable cakes with available: false', async () => {
     srv.db.prepare('UPDATE cakes SET available = 0 WHERE id = ?').run(RED_VELVET_ID);
     const cakes = await adminCakes();
-    assert.equal(cakes.length, STARTER_CAKES.length);
+    assert.equal(cakes.length, SEEDED_CAKES);
     const redVelvet = cakes.find((c) => c.id === RED_VELVET_ID);
     assert.equal(redVelvet.available, false);
     assert.equal(cakes.find((c) => c.id === CHOCOLATE_ID).available, true);
@@ -227,7 +234,7 @@ describe('POST /api/admin/cakes', () => {
     const res = await postCake(srv.base, validCake({ name: '  Mango Delight  ' }));
     assert.equal(res.status, 201);
     const { id } = await res.json();
-    assert.equal(id, STARTER_CAKES.length + 1);
+    assert.equal(id, SEEDED_CAKES + 1);
     assert.deepEqual(
       { ...cakeRow(id) },
       {
@@ -256,7 +263,7 @@ describe('POST /api/admin/cakes', () => {
     assert.deepEqual(await res.json(), {
       errors: { name: 'Please enter a name.', basePriceCents: 'Please enter a price between ₹1 and ₹1,00,000.' },
     });
-    assert.equal(cakeCount(), STARTER_CAKES.length);
+    assert.equal(cakeCount(), SEEDED_CAKES);
   });
 
   const duplicates = ['Red Velvet', 'red velvet', 'RED VELVET', '  rEd VeLvEt  '];
@@ -265,7 +272,7 @@ describe('POST /api/admin/cakes', () => {
       const res = await postCake(srv.base, validCake({ name }));
       assert.equal(res.status, 400);
       assert.deepEqual(await res.json(), { errors: { name: MSG_NAME_TAKEN } });
-      assert.equal(cakeCount(), STARTER_CAKES.length);
+      assert.equal(cakeCount(), SEEDED_CAKES);
     });
   }
 
@@ -280,7 +287,7 @@ describe('POST /api/admin/cakes', () => {
     await postCake(srv.base, validCake());
     const res = await postCake(srv.base, validCake({ name: 'MANGO DELIGHT' }));
     assert.equal(res.status, 400);
-    assert.equal(cakeCount(), STARTER_CAKES.length + 1);
+    assert.equal(cakeCount(), SEEDED_CAKES + 1);
   });
 
   // Regression: SQLite's lower() only folds A–Z, so names are compared in JavaScript instead.
@@ -288,7 +295,7 @@ describe('POST /api/admin/cakes', () => {
     await postCake(srv.base, validCake({ name: 'Crème Brûlée' }));
     const res = await postCake(srv.base, validCake({ name: 'CRÈME BRÛLÉE' }));
     assert.equal(res.status, 400);
-    assert.equal(cakeCount(), STARTER_CAKES.length + 1);
+    assert.equal(cakeCount(), SEEDED_CAKES + 1);
   });
 
   test('accepts a name that only contains a seeded name', async () => {
@@ -299,7 +306,7 @@ describe('POST /api/admin/cakes', () => {
   test('ignores a client-sent id and order_count', async () => {
     const res = await postCake(srv.base, validCake({ id: CHOCOLATE_ID, order_count: 99 }));
     const { id } = await res.json();
-    assert.equal(id, STARTER_CAKES.length + 1);
+    assert.equal(id, SEEDED_CAKES + 1);
     assert.equal(cakeRow(CHOCOLATE_ID).name, STARTER_CAKES[0].name);
   });
 
@@ -311,7 +318,7 @@ describe('POST /api/admin/cakes', () => {
     });
     assert.equal(res.status, 400);
     assert.deepEqual(await res.json(), { error: 'Bad request.' });
-    assert.equal(cakeCount(), STARTER_CAKES.length);
+    assert.equal(cakeCount(), SEEDED_CAKES);
   });
 
   test('accepts application/json with a charset parameter', async () => {
@@ -353,7 +360,7 @@ describe('PUT /api/admin/cakes/:id', () => {
   test('does not touch other cakes', async () => {
     await putCake(srv.base, CHOCOLATE_ID, validCake());
     assert.equal(cakeRow(2).name, STARTER_CAKES[1].name);
-    assert.equal(cakeCount(), STARTER_CAKES.length);
+    assert.equal(cakeCount(), SEEDED_CAKES);
   });
 
   test('keeps an existing image_url (it is not part of the form)', async () => {
@@ -397,7 +404,7 @@ describe('PUT /api/admin/cakes/:id', () => {
     const res = await putCake(srv.base, 9999, validCake());
     assert.equal(res.status, 404);
     assert.deepEqual(await res.json(), { error: 'Cake not found.' });
-    assert.equal(cakeCount(), STARTER_CAKES.length);
+    assert.equal(cakeCount(), SEEDED_CAKES);
   });
 
   for (const id of ['abc', '1.5', 'NaN']) {
@@ -405,7 +412,7 @@ describe('PUT /api/admin/cakes/:id', () => {
       const res = await putCake(srv.base, id, validCake());
       assert.equal(res.status, 400);
       assert.deepEqual(await res.json(), { error: 'Invalid cake id.' });
-      assert.equal(cakeCount(), STARTER_CAKES.length);
+      assert.equal(cakeCount(), SEEDED_CAKES);
     });
   }
 });
@@ -434,7 +441,7 @@ describe('admin API requires a JSON content type for changes', () => {
       });
       assert.equal(res.status, 415);
       assert.deepEqual(await res.json(), { error: 'Send JSON.' });
-      assert.equal(cakeCount(), STARTER_CAKES.length);
+      assert.equal(cakeCount(), SEEDED_CAKES);
     });
 
     test(`PUT /api/admin/cakes/:id with ${label} returns 415 and changes nothing`, async () => {
@@ -456,7 +463,7 @@ describe('admin API requires a JSON content type for changes', () => {
       body: new Uint8Array(Buffer.from(JSON.stringify(validCake()))),
     });
     assert.equal(res.status, 415);
-    assert.equal(cakeCount(), STARTER_CAKES.length);
+    assert.equal(cakeCount(), SEEDED_CAKES);
   });
 
   test('the 415 check runs after auth: a form post without credentials gets 401', async () => {
@@ -515,7 +522,7 @@ describe('cake changes and the shop', () => {
     const menu = await menuCakes();
     assert.equal(menu.length, STARTER_CAKES.length - 1);
     assert.equal(menu.some((c) => c.id === RED_VELVET_ID), false);
-    assert.equal((await adminCakes()).length, STARTER_CAKES.length);
+    assert.equal((await adminCakes()).length, SEEDED_CAKES);
   });
 
   test('new orders for an unavailable cake get a cakeId error', async () => {

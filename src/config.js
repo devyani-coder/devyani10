@@ -111,3 +111,45 @@ export const STARTER_CAKES = [
 export const LOGIN_DAYS = 30; // how long a customer stays logged in
 export const MAX_LOGIN_ATTEMPTS = 5; // wrong passwords in a row before a username is locked…
 export const LOCKOUT_MINUTES = 15; // …for this long
+
+// Special occasions (shown on /specials.html). Each happens every year, either on a fixed
+// day ({ month, day }) or on the nth weekday of a month ({ month, weekday: 0=Sun..6=Sat, nth }).
+// Their special cakes can only be ordered for the SPECIAL_WINDOW_DAYS before the occasion, up to the day itself.
+export const SPECIAL_WINDOW_DAYS = 7;
+export const OCCASIONS = [
+  { key: 'christmas', name: 'Christmas', emoji: '🎄', month: 12, day: 25,
+    blurb: 'Rich, spiced bakes for Christmas tables and family get-togethers.' },
+  { key: 'new-year', name: "New Year's Eve", emoji: '🎆', month: 12, day: 31,
+    blurb: 'Celebration cakes to ring in the new year.' },
+  { key: 'valentines', name: "Valentine's Day", emoji: '❤️', month: 2, day: 14,
+    blurb: 'Cakes made for two, with plenty of red and pink.' },
+  { key: 'mothers-day', name: "Mother's Day", emoji: '💐', month: 5, weekday: 0, nth: 2,
+    blurb: 'Floral, delicate cakes to say thank you, Mum.' },
+  { key: 'fathers-day', name: "Father's Day", emoji: '👔', month: 6, weekday: 0, nth: 3,
+    blurb: "Bold flavours for Dad's big day." },
+  { key: 'thanksgiving', name: 'Thanksgiving', emoji: '🍂', month: 11, weekday: 4, nth: 4,
+    blurb: 'Autumn spices, pumpkin and pecans for Thanksgiving.' },
+];
+
+// New launch cakes for the occasions above. Seeded with the starter cakes (and added once to
+// databases made before occasions existed). They show on /specials.html, not on the main menu.
+export const SPECIAL_CAKES = [
+  { occasion: 'christmas', name: 'Christmas Plum Cake', flavour: 'Fruit',
+    description: 'Dark, moist fruit cake with rum-soaked raisins, dates and warm spices.', basePriceCents: 110000 },
+  { occasion: 'christmas', name: 'Chocolate Yule Log', flavour: 'Chocolate',
+    description: 'Chocolate sponge roll filled with cream, finished like a snowy log.', basePriceCents: 125000 },
+  { occasion: 'new-year', name: 'Midnight Sparkle Cake', flavour: 'Chocolate',
+    description: 'Dark chocolate cake with edible gold shimmer and a champagne-style cream.', basePriceCents: 120000 },
+  { occasion: 'valentines', name: 'Red Velvet Heart', flavour: 'Red velvet',
+    description: 'Heart-shaped red velvet with cream cheese frosting and rose petals.', basePriceCents: 115000 },
+  { occasion: 'valentines', name: 'Strawberry Love Cake', flavour: 'Strawberry',
+    description: 'Vanilla sponge layered with fresh strawberries and pink cream.', basePriceCents: 105000 },
+  { occasion: 'mothers-day', name: 'Rose & Pistachio Cake', flavour: 'Pistachio',
+    description: 'Pistachio sponge with rose cream and crushed pistachios.', basePriceCents: 115000 },
+  { occasion: 'fathers-day', name: 'Coffee Walnut Cake', flavour: 'Coffee',
+    description: 'Espresso sponge with walnuts and coffee buttercream.', basePriceCents: 100000 },
+  { occasion: 'thanksgiving', name: 'Pumpkin Spice Cake', flavour: 'Pumpkin',
+    description: 'Pumpkin and cinnamon sponge with maple cream cheese frosting.', basePriceCents: 110000 },
+  { occasion: 'thanksgiving', name: 'Pecan Caramel Cake', flavour: 'Caramel',
+    description: 'Brown sugar sponge with caramel and toasted pecans.', basePriceCents: 120000 },
+];

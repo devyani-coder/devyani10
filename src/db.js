@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { STARTER_CAKES } from './config.js';
+import { STARTER_CAKES, SPECIAL_CAKES } from './config.js';
 
 const SCHEMA = `
   PRAGMA foreign_keys = ON;
@@ -14,7 +14,8 @@ const SCHEMA = `
     base_price_cents INTEGER NOT NULL,
     image_url        TEXT,
     recipe           TEXT    NOT NULL DEFAULT '',
-    available        INTEGER NOT NULL DEFAULT 1
+    available        INTEGER NOT NULL DEFAULT 1,
+    occasion         TEXT    -- key from OCCASIONS in config.js for special cakes; NULL for the main menu
   );
 
   CREATE TABLE IF NOT EXISTS orders (
@@ -87,6 +88,32 @@ export function openDb(file) {
     db.exec('ALTER TABLE orders ADD COLUMN customer_id INTEGER REFERENCES customers(id)');
   }
 
+  // Prepared only once the occasion column exists (older databases get it just below).
+  const insertSpecial = (c) => db
+    .prepare('INSERT INTO cakes (name, description, flavour, base_price_cents, occasion) VALUES (?, ?, ?, ?, ?)')
+    .run(c.name, c.description, c.flavour, c.basePriceCents, c.occasion);
+
+  // Databases made before special occasions existed: add the column and the special cakes, once.
+  // An empty cakes table is left to the seeding below, so the starter cakes come first.
+  // Names are matched ignoring case, like the owner's cakes page (names are unique ignoring case).
+  const cakeColumns = db.prepare('PRAGMA table_info(cakes)').all().map((c) => c.name);
+  if (!cakeColumns.includes('occasion')) {
+    db.exec('BEGIN');
+    try {
+      db.exec('ALTER TABLE cakes ADD COLUMN occasion TEXT');
+      const hasCakes = db.prepare('SELECT 1 FROM cakes LIMIT 1').get();
+      const nameExists = db.prepare('SELECT 1 FROM cakes WHERE lower(trim(name)) = lower(?)');
+      for (const c of hasCakes ? SPECIAL_CAKES : []) {
+        if (!nameExists.get(c.name)) insertSpecial(c);
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      db.close();
+      throw err;
+    }
+  }
+
   const { n } = db.prepare('SELECT COUNT(*) AS n FROM cakes').get();
   if (n === 0) {
     const insert = db.prepare(
@@ -95,6 +122,7 @@ export function openDb(file) {
     for (const c of STARTER_CAKES) {
       insert.run(c.name, c.description, c.flavour, c.basePriceCents, c.imageUrl, c.recipe);
     }
+    for (const c of SPECIAL_CAKES) insertSpecial(c);
   }
   return db;
 }

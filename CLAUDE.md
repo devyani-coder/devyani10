@@ -11,11 +11,19 @@ Keep it small and simple. Avoid adding features that weren't asked for.
 All limits and prices below come from `src/config.js`; change them there, not in page code.
 
 ### 1. Menu (`/`)
-- Shows every cake with `available = 1`, in id order: name, description, photo at 4:3 (or 🎂 placeholder when `image_url` is null), "From ₹X" (6" price).
+- Shows every regular cake (`occasion` is NULL) with `available = 1`, in id order: name, description, photo at 4:3 (or 🎂 placeholder when `image_url` is null), "From ₹X" (6" price).
 - If the cake has a recipe, a folded "Short recipe" section shows it (one step per line).
 - Six starter cakes are seeded on first run: Classic Chocolate ₹850, Vanilla Berry ₹800, Red Velvet ₹950, Lemon Drizzle ₹750, Carrot & Walnut ₹900, Salted Caramel ₹990. Each has a photo in `public/images/` and a short recipe (both set in `STARTER_CAKES` in `src/config.js`).
 - Databases created before recipes existed get the `recipe` column once on startup, and the starter cakes (matched by name) get their photo and recipe at that moment only (`src/db.js`).
 - "Order this cake" opens `/order.html?cake=<id>` with that cake preselected.
+- A banner above the cakes points to the next occasion whose specials can be ordered now (`/specials.html#<key>`).
+
+### 1a. Special occasions (`/specials.html`)
+- "Special occasions" link in the header of every customer page.
+- Occasions in `OCCASIONS` (`src/config.js`): Christmas (25 Dec), New Year's Eve (31 Dec), Valentine's Day (14 Feb), Mother's Day (2nd Sunday of May), Father's Day (3rd Sunday of June), Thanksgiving (4th Thursday of November). Each has a key, name, emoji and blurb, and a fixed day (`month`, `day`) or an nth weekday (`month`, `weekday` 0=Sun, `nth`). Date maths in `src/occasions.js`.
+- Special cakes are cakes with `occasion` set to an occasion key. Nine are seeded from `SPECIAL_CAKES` (new databases, and once on databases made before occasions existed). They don't appear on the main menu, have no photo yet (the occasion's emoji is the placeholder), and are edited/hidden on `/admin/cakes` like any cake (marked with a "… special" badge; the occasion itself isn't editable there).
+- The page lists every occasion with specials, soonest first: emoji + name, its next date (the first on or after today + 2 days), blurb, and the cakes. If that date is within 90 days, "Order now for <date − 7> – <date>" and an "Order this cake" button; otherwise "Coming soon · orders open <date − 90>" and a disabled button.
+- **Ordering a special:** the needed date must be within the 7 days before its occasion, up to the day itself (`SPECIAL_WINDOW_DAYS`), checked on the server (`specialDateError`) after the usual date rules. The server also refuses specials until the occasion day itself is within 90 days ("Valentine's Day orders open on 16 November."), so it accepts exactly what the page offers. The order form lists specials under "🎄 Christmas specials" etc. (only occasions within 90 days), and when one is picked it limits the date picker to that week and preselects the occasion's date.
 
 ### 2. Order form (`/order.html`)
 | Field | Rule |
@@ -98,20 +106,21 @@ All limits and prices below come from `src/config.js`; change them there, not in
 
 ## Project structure
 - `server.js`: entry point; opens the DB and starts Express
-- `src/config.js`: shop settings: currency, sizes and prices, delivery fee, lead time, order statuses, starter cakes
+- `src/config.js`: shop settings: currency, sizes and prices, delivery fee, lead time, order statuses, starter cakes, login limits, occasions and special cakes
 - `src/db.js`: schema and seeding (`openDb(file)`, use `':memory:'` in tests)
 - `src/orders.js`: order validation and pricing (pure functions)
 - `src/cakes.js`: cake validation for the owner's cakes page (pure function) and its limits
 - `src/customers.js`: customer account rules and password hashing
+- `src/occasions.js`: special occasion dates (next occurrence, order window) and the special-cake date rule
 - `src/app.js`: `createApp({ db, adminPassword, now })`, all routes
-- `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`, `track.html` (order status lookup), `login.html` + `js/login.js` (customer login and sign-up), `js/account.js` (header Log in button); `images/` holds the cake photos
+- `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`, `track.html` (order status lookup), `specials.html` (special occasions), `login.html` + `js/login.js` (customer login and sign-up), `js/account.js` (header Log in button); `images/` holds the cake photos
 - `views/admin.html`: owner's orders page, served only at `/admin` behind HTTP Basic auth
 - `views/admin-cakes.html`: owner's cakes page, served only at `/admin/cakes` behind the same login
 - `views/admin-customers.html`: owner's customers page, served only at `/admin/customers` behind the same login
 - `test/`: tests
 
 ## API
-- `GET /api/menu`: cakes plus sizes, fees and date limits for the order form
+- `GET /api/menu`: regular `cakes`, special-occasion `specials`, upcoming `occasions`, plus sizes, fees and date limits for the order form
 - `POST /api/orders`: place an order → `201 { ref }` or `400 { errors: { field: message } }`
 - `GET /api/orders/:ref`: customer's order by its random reference (UUID)
 - `GET /api/admin/orders`, `PATCH /api/admin/orders/:id { status }`: owner only

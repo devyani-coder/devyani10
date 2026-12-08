@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { openDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
-import { STARTER_CAKES, SIZES, DELIVERY_FEE_CENTS, MAX_MESSAGE_LENGTH } from '../src/config.js';
+import { STARTER_CAKES, SPECIAL_CAKES, SIZES, DELIVERY_FEE_CENTS, MAX_MESSAGE_LENGTH } from '../src/config.js';
 
 const PASSWORD = 'edge-test-secret';
 // Local-time constructor so localDate(now()) is '2026-12-04' in every timezone.
@@ -88,6 +88,8 @@ afterEach(async () => {
 });
 
 const orderCount = () => srv.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n;
+// Every new database seeds the starter cakes, then the special-occasion cakes (ids continue).
+const SEEDED_CAKES = STARTER_CAKES.length + SPECIAL_CAKES.length;
 const cakeCount = () => srv.db.prepare('SELECT COUNT(*) AS n FROM cakes').get().n;
 const statusOf = (id) => srv.db.prepare('SELECT status FROM orders WHERE id = ?').get(id).status;
 async function placeOrder(overrides) {
@@ -406,7 +408,7 @@ describe('ADM content-type tricks', () => {
       const res = await postCake(srv.base, validCake(), { 'content-type': contentType });
       assert.equal(res.status, 415);
       assert.deepEqual(await res.json(), { error: 'Send JSON.' });
-      assert.equal(cakeCount(), STARTER_CAKES.length);
+      assert.equal(cakeCount(), SEEDED_CAKES);
     });
   }
 
@@ -420,7 +422,7 @@ describe('ADM content-type tricks', () => {
   test('ADM-N-07 DELETE on a cake never deletes it', async () => {
     const res = await fetch(`${srv.base}/api/admin/cakes/1`, { method: 'DELETE', headers: ADMIN_AUTH });
     assert.ok(res.status >= 400, `status ${res.status}`);
-    assert.equal(cakeCount(), STARTER_CAKES.length);
+    assert.equal(cakeCount(), SEEDED_CAKES);
   });
 });
 
@@ -457,7 +459,7 @@ describe('ADM-B-01 odd order ids on PATCH', () => {
       body: JSON.stringify(validCake()),
     });
     assert.equal(res.status, 404);
-    assert.equal(cakeCount(), STARTER_CAKES.length);
+    assert.equal(cakeCount(), SEEDED_CAKES);
   });
 });
 
@@ -483,7 +485,7 @@ describe('CAK edge cases over HTTP', () => {
   test('CAK-E-03 non-breaking spaces around a name are trimmed before the duplicate check', async () => {
     const res = await postCake(srv.base, validCake({ name: '\u00A0Red Velvet\u00A0' }));
     assert.equal(res.status, 400);
-    assert.equal(cakeCount(), STARTER_CAKES.length);
+    assert.equal(cakeCount(), SEEDED_CAKES);
   });
 
   test('CAK-E-04 a double space inside a name is a different name (rule only ignores case)', async () => {
@@ -524,7 +526,7 @@ describe('CAK edge cases over HTTP', () => {
   test('CAK-E-06 two identical names sent at the same time create only one cake', async () => {
     const results = await Promise.all([postCake(srv.base, validCake()), postCake(srv.base, validCake({ name: 'MANGO DELIGHT' }))]);
     assert.deepEqual(results.map((r) => r.status).sort(), [201, 400]);
-    assert.equal(cakeCount(), STARTER_CAKES.length + 1);
+    assert.equal(cakeCount(), SEEDED_CAKES + 1);
   });
 
   test("CAK-E-07 a hidden cake cannot be renamed to another hidden cake's name", async () => {
@@ -547,7 +549,7 @@ describe('CAK edge cases over HTTP', () => {
     });
     assert.equal(res.status, 400);
     assert.deepEqual(await res.json(), { errors: { available: 'Please choose whether the cake is available.' } });
-    assert.equal(cakeCount(), STARTER_CAKES.length);
+    assert.equal(cakeCount(), SEEDED_CAKES);
   });
 });
 
@@ -569,7 +571,7 @@ describe('Fix verification (BUG-03): invisible characters over POST and PUT', ()
     const res = await postCake(srv.base, validCake({ name: 'Red\u00AD Velvet' }));
     assert.equal(res.status, 400);
     assert.deepEqual(await res.json(), { errors: { name: 'Another cake already has this name.' } });
-    assert.equal(cakeCount(), STARTER_CAKES.length);
+    assert.equal(cakeCount(), SEEDED_CAKES);
   });
 
   test('CAK-E-12 PUT renaming a cake to "Red Velvet" plus a zero-width space is a duplicate', async () => {

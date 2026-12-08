@@ -97,6 +97,30 @@ Use a made-up username such as `testcake1`. Accounts are kept in the same databa
 | L-22 | Login: fix and retry | After L-17, correct both boxes and click Log in | Old messages disappear; you are logged in (or see "Username or password is incorrect." at the top if the password is wrong) | |
 | L-23 | Sign-up form unchanged | On **Create an account** enter username `a`, password `short` | Messages come back from the server as before ("Username must be 3–30 characters." etc.), not the login wording | |
 
+## Special occasions (`/specials.html`)
+
+Dates below assume today is 8 December 2026; on other days, use the dates the page shows.
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| SP-01 | Header link | On `/`, `/order.html`, a confirmation page, `/track.html` and `/login.html` click "Special occasions" | `/specials.html` opens; there the "Special occasions" link is marked as the current page | |
+| SP-02 | Sections in date order | Open `/specials.html` | Christmas, New Year's Eve, Valentine's Day, Mother's Day, Father's Day, Thanksgiving, each with emoji heading, full date (e.g. "Friday, 25 December 2026") and blurb | |
+| SP-03 | Orderable occasion | Look at Christmas | Green "Order now for 18 December – 25 December"; cards tagged "New launch" with 🎄 as the photo, "From ₹1,100", and an "Order this cake" button | |
+| SP-04 | Coming soon | Look at Mother's Day | Grey "Coming soon · orders open Monday, 8 February 2027"; cards tagged "Coming soon" with a grey, non-clickable "Coming soon" button | |
+| SP-05 | Order from a special | Click "Order this cake" on Christmas Plum Cake | Order form opens with it selected under "🎄 Christmas specials", the date set to 25 December, date picker limited to 18–25 December, hint "(Christmas cakes: 18 December – 25 December)" | |
+| SP-06 | Switch back to a regular cake | On the form from SP-05 choose Classic Chocolate | Date picker allows today + 2 to today + 90 again; hint "(at least 2 days from today)"; date stays as it was | |
+| SP-07 | Place a special order | Complete SP-05 and place the order | Confirmation shows Christmas Plum Cake and the right total; it appears in `/admin` | |
+| SP-08 | Date outside the window | Using browser dev tools, remove the date picker's `min` and pick 17 December, place the order | "Christmas cakes are for 18 December to 25 December." under the date; nothing saved | |
+| SP-09 | Menu banner | Open `/` | Banner "🎄 Christmas specials are here – new cakes for the season." whose button goes to the Christmas section of `/specials.html`; specials are not in the main menu grid | |
+| SP-10 | Hidden special | In `/admin/cakes` hide both Christmas specials, then reload `/` and `/specials.html` | Christmas section gone; banner now points to New Year's Eve; `/order.html?cake=<id of the hidden cake>` does not preselect it | |
+| SP-11 | Admin badge | Open `/admin/cakes` | Specials show a badge like "🎄 Christmas special" next to their name; editing one keeps it on `/specials.html` | |
+| SP-12 | Close to the day | Set the computer date to 21 December and open `/specials.html` (or test on that day) | Christmas says "Order now for 23 December – 25 December" (not the 18th, which is too soon) | |
+| SP-13 | After the day | Set the date to 24 December | Christmas moves to the end as next year's "Coming soon"; banner points to New Year's Eve | |
+| SP-14 | No specials | Hide every special | `/specials.html` shows "No special cakes right now. Check back soon!"; no banner on `/` | |
+| SP-15 | Phone layout | Open `/specials.html` on a narrow window | Cards stack in one column; tags and buttons don't overflow | |
+| SP-16 | Old database upgrade | Copy a `cakes.db` made before this feature into a temp folder, start with `DB_FILE` pointing at it | Server starts; old cakes and orders are kept; the 9 specials appear once; restarting does not add them again | |
+| SP-17 | Orders not open yet (SPC-OPEN-01) | Set the computer date to 10 November 2026. On `/order.html` use dev tools to add a Red Velvet Heart option (its id from `/api/menu` `specials`), choose it, set the date to 8 February 2027 and place the order. Repeat with the date set to 16 November | 10 Nov: "Valentine's Day orders open on 16 November." under the date and nothing saved; `/specials.html` shows Valentine's as "Coming soon · orders open Monday, 16 November 2026". 16 Nov: order placed; the page shows "Order now" | |
+
 ## Owner's orders page (`/admin`)
 
 | ID | What to test | Steps | Expected result | Result |
@@ -154,4 +178,4 @@ Use a made-up username such as `testcake1`. Accounts are kept in the same databa
 |---|---|---|---|---|
 | G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
 | G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
-| G-03 | Automated tests | Run `npm test` | All tests pass (1055 at the time of writing: 1054 pass, 1 todo for open bug ACC-BUG-03) | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (1213 at the time of writing: 1212 pass, 1 todo for open bug ACC-BUG-03) | |

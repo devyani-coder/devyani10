@@ -13,7 +13,10 @@ import {
   LOGIN_DAYS,
   MAX_LOGIN_ATTEMPTS,
   LOCKOUT_MINUTES,
+  SPECIAL_WINDOW_DAYS,
+  OCCASIONS,
 } from './config.js';
+import { upcomingOccasions } from './occasions.js';
 import { validateOrder, localDate } from './orders.js';
 import { validateCake, withoutIgnorable, CAKE_LIMITS } from './cakes.js';
 import { validateRegistration, validateLogin, hashPassword, checkPassword, CUSTOMER_LIMITS } from './customers.js';
@@ -65,9 +68,12 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
 
   const q = {
     cakes: db.prepare(
-      'SELECT id, name, description, flavour, base_price_cents, image_url, recipe FROM cakes WHERE available = 1 ORDER BY id',
+      'SELECT id, name, description, flavour, base_price_cents, image_url, recipe FROM cakes WHERE available = 1 AND occasion IS NULL ORDER BY id',
     ),
-    cakeById: db.prepare('SELECT id, base_price_cents, available FROM cakes WHERE id = ?'),
+    specials: db.prepare(
+      'SELECT id, name, description, flavour, base_price_cents, image_url, recipe, occasion FROM cakes WHERE available = 1 AND occasion IS NOT NULL ORDER BY id',
+    ),
+    cakeById: db.prepare('SELECT id, base_price_cents, available, occasion FROM cakes WHERE id = ?'),
     insertOrder: db.prepare(`
       INSERT INTO orders (ref, cake_id, size, message, needed_on, fulfilment, address,
                           customer_name, email, phone, notes, total_cents, customer_id)
@@ -85,7 +91,7 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
       ORDER BY o.needed_on ASC, o.id ASC`),
     setStatus: db.prepare('UPDATE orders SET status = ? WHERE id = ?'),
     allCakes: db.prepare(`
-      SELECT c.id, c.name, c.description, c.flavour, c.base_price_cents, c.image_url, c.recipe, c.available,
+      SELECT c.id, c.name, c.description, c.flavour, c.base_price_cents, c.image_url, c.recipe, c.available, c.occasion,
              (SELECT COUNT(*) FROM orders o WHERE o.cake_id = c.id) AS order_count
       FROM cakes c ORDER BY c.id`),
     otherCakeNames: db.prepare('SELECT name FROM cakes WHERE id IS NOT ?'),
@@ -178,7 +184,13 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
   });
 
   app.get('/api/admin/cakes', (req, res) => {
-    res.json({ cakes: q.allCakes.all().map(cakeRow), limits: CAKE_LIMITS, currency: CURRENCY, locale: LOCALE });
+    res.json({
+      cakes: q.allCakes.all().map(cakeRow),
+      occasions: OCCASIONS.map(({ key, name, emoji }) => ({ key, name, emoji })),
+      limits: CAKE_LIMITS,
+      currency: CURRENCY,
+      locale: LOCALE,
+    });
   });
 
   app.post('/api/admin/cakes', (req, res) => {
@@ -301,6 +313,9 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
   app.get('/api/menu', (req, res) => {
     res.json({
       cakes: q.cakes.all(),
+      specials: q.specials.all(), // special-occasion cakes, shown on /specials.html
+      occasions: upcomingOccasions(localDate(now())),
+      specialWindowDays: SPECIAL_WINDOW_DAYS,
       sizes: SIZES,
       deliveryFeeCents: DELIVERY_FEE_CENTS,
       minLeadDays: MIN_LEAD_DAYS,
