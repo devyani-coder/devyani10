@@ -305,19 +305,21 @@ Photos sit in a fixed-shape box: 4:3 on wider screens, 16:10 at 480 px and below
 
 ## Special cake pictures (Christmas Plum Cake, Chocolate Yule Log)
 
-The two Christmas specials show hand-drawn SVG pictures (`/images/christmas-plum-cake.svg`, `/images/chocolate-yule-log.svg`); the other seven specials keep their occasion emoji. Automated checks: `test/special-pictures.test.js` and the SPIC-PG cases in `test/specials.test.js`.
+The two Christmas specials show the owner's photos (`/images/christmas-plum-cake.jpeg`, cropped to 4:3 from the original portrait photo, and `/images/chocolate-yule-log.jpeg`, square); the other seven specials keep their occasion emoji. These replaced the earlier SVG drawings, which are deleted; on startup a special still pointing at a drawing gets its photo: first by its name, then (for a renamed special) by the drawing's path via `RETIRED_PICTURE_REPLACEMENTS` in `src/db.js`. Automated checks: `test/special-pictures.test.js` and the SPIC-PG cases in `test/specials.test.js`.
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
-| SPIC-01 | Pictures on the specials page | At 1280 px open `/specials.html` | Under 🎄 Christmas, Plum Cake and Yule Log show their drawings, filling the box like the menu photos (no blank bands, nothing squashed); the other occasions show their emoji in the same-sized box | |
-| SPIC-02 | Phone | At 375 px and 320 px open `/specials.html` | Drawings shown at 16:10, cropped evenly at top and bottom; the cake, holly and board stay recognisable; no sideways scrolling | |
-| SPIC-03 | Look and feel | Compare the two drawings with the starter photos on `/` | They fit the warm bakery style; colours not jarring next to the photos; text in the card readable | |
-| SPIC-04 | Picture file alone | Open each `.svg` directly in the browser | Picture shows centred, edges fully covered by the background (no white strip from the cropped viewBox); nothing runs; no requests to other sites (DevTools → Network) | |
+| SPIC-01 | Photos on the specials page | At 1280 px open `/specials.html` | Under 🎄 Christmas, Plum Cake and Yule Log show their photos, filling the box like the menu photos (no blank bands, nothing squashed); the other occasions show their emoji in the same-sized box | |
+| SPIC-02 | Phone | At 375 px and 320 px open `/specials.html` | Photos shown at 16:10; the plum cake still recognisable after the extra top/bottom crop; the square yule log cropped evenly at top and bottom with the log itself not cut off; no sideways scrolling | |
+| SPIC-03 | Look and feel | Compare the two photos with the starter photos on `/` | Similar sharpness and colour; the plum cake (335 px wide, the smallest photo) not visibly blurry on a high-resolution screen; text in the card readable | |
+| SPIC-04 | Plum cake crop | Open `/images/christmas-plum-cake.jpeg` next to the original `christmas plum cake.jpeg` in the project root | The whole cake is inside the crop (top and bottom not cut off); nothing squashed | |
 | SPIC-05 | Screen reader / alt text | Inspect the `<img>` of each special (or use Narrator) | `alt` is the cake name ("Christmas Plum Cake", "Chocolate Yule Log") | |
-| SPIC-06 | Picture missing | DevTools → Network → block `/images/chocolate-yule-log.svg`, reload `/specials.html` | Card keeps its size; browser shows the alt text or a small broken-image mark; the rest of the page works | |
-| SPIC-07 | Menu unchanged | Open `/` | Still only the six regular cakes; neither drawing appears on the menu | |
-| SPIC-08 | Existing database gets the pictures | Copy an old `data/cakes.db` (from before this change) to a temp folder, set `DB_FILE` to it, `npm start`, open `/specials.html` | The two Christmas specials now show their drawings; a special the owner had renamed keeps the emoji; orders and other cakes unchanged | |
-| SPIC-09 | Owner's cakes page | Log in on `/admin/cakes`, edit and save Christmas Plum Cake (e.g. change the price), then open `/specials.html` | The drawing is still shown after the save | |
+| SPIC-06 | Photo missing | DevTools → Network → block `/images/chocolate-yule-log.jpeg`, reload `/specials.html` | Card keeps its size; browser shows the alt text or a small broken-image mark; the rest of the page works | |
+| SPIC-07 | Menu unchanged | Open `/` | Still only the six regular cakes; neither Christmas photo appears on the menu | |
+| SPIC-08 | Database from the drawing days switches | Copy a `data/cakes.db` made while the drawings were live (specials' `image_url` ending `.svg`) to a temp folder, set `DB_FILE` to it, `npm start`, open `/specials.html` | Both Christmas specials show the photos (no broken image), also one the owner had renamed while it showed a drawing; orders and other cakes unchanged; a second restart changes nothing | |
+| SPIC-09 | Owner's cakes page | Log in on `/admin/cakes`, edit and save Christmas Plum Cake (e.g. change the price), then open `/specials.html` | The photo is still shown after the save | |
+| SPIC-10 | Old drawing links | Open `/images/christmas-plum-cake.svg` and `/images/chocolate-yule-log.svg` | "Not found." (404); nothing on the site links to them | |
+| SPIC-11 | After deploy | On the live site after the deploy, hard-reload `/specials.html` | The photos appear (not the old drawings, not broken images) | |
 
 ## General
 

@@ -136,10 +136,10 @@ export const OCCASIONS = [
 export const SPECIAL_CAKES = [
   { occasion: 'christmas', name: 'Christmas Plum Cake', flavour: 'Fruit',
     description: 'Dark, moist fruit cake with rum-soaked raisins, dates and warm spices.', basePriceCents: 110000,
-    imageUrl: '/images/christmas-plum-cake.svg' },
+    imageUrl: '/images/christmas-plum-cake.jpeg' },
   { occasion: 'christmas', name: 'Chocolate Yule Log', flavour: 'Chocolate',
     description: 'Chocolate sponge roll filled with cream, finished like a snowy log.', basePriceCents: 125000,
-    imageUrl: '/images/chocolate-yule-log.svg' },
+    imageUrl: '/images/chocolate-yule-log.jpeg' },
   { occasion: 'new-year', name: 'Midnight Sparkle Cake', flavour: 'Chocolate',
     description: 'Dark chocolate cake with edible gold shimmer and a champagne-style cream.', basePriceCents: 120000 },
   { occasion: 'valentines', name: 'Red Velvet Heart', flavour: 'Red velvet',

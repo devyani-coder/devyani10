@@ -5,6 +5,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { STARTER_CAKES, SPECIAL_CAKES } from '../src/config.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const css = read('public/styles.css');
@@ -201,9 +202,19 @@ describe('PH-IMG the starter photos', () => {
       const { w, h } = jpegSize(readFileSync(new URL(`../public/images/${f}`, import.meta.url)));
       shapes[f] = w > h ? 'landscape' : w < h ? 'portrait' : 'square';
     }
-    assert.equal(Object.keys(shapes).length, 6);
+    // Six starter photos plus the owner's photos of two Christmas specials (plum cake cropped to 4:3, yule log square).
+    assert.equal(Object.keys(shapes).length, 8);
     assert.equal(shapes['red-velvet.jpeg'], 'portrait');
-    assert.deepEqual(new Set(Object.values(shapes)), new Set(['portrait', 'square', 'landscape']));
+    assert.equal(shapes['christmas-plum-cake.jpeg'], 'landscape');
+    assert.equal(shapes['chocolate-yule-log.jpeg'], 'square');
+    const starters = Object.entries(shapes).filter(([f]) => !['christmas-plum-cake.jpeg', 'chocolate-yule-log.jpeg'].includes(f));
+    assert.deepEqual(new Set(starters.map(([, s]) => s)), new Set(['portrait', 'square', 'landscape']));
+  });
+
+  test('PH-E-04 every .jpeg in public/images is used by exactly one starter or special cake, and every cake photo exists', () => {
+    const files = readdirSync(new URL('../public/images/', import.meta.url)).filter((x) => x.endsWith('.jpeg')).sort();
+    const used = [...STARTER_CAKES, ...SPECIAL_CAKES].map((c) => c.imageUrl).filter(Boolean).map((u) => u.replace('/images/', '')).sort();
+    assert.deepEqual(files, used);
   });
 
   test('PH-E-02 between 450px and 480px wide there are two cards per row, still all 16:10 and at least 200px wide', () => {

@@ -796,7 +796,7 @@ describe('SPC-PG public/specials.html (fake DOM, today = 8 Dec 2026)', () => {
     const plum = cards[0];
     // The plum cake has its own picture (SPECIAL_CAKES imageUrl); specials without one show the occasion emoji.
     assert.deepEqual(plum.find(byTag('IMG')).attributes,
-      { src: '/images/christmas-plum-cake.svg', alt: 'Christmas Plum Cake', loading: 'lazy' });
+      { src: '/images/christmas-plum-cake.jpeg', alt: 'Christmas Plum Cake', loading: 'lazy' });
     const sparkle = sectionsOf(page).find((s) => s.attributes.id === 'new-year').find(byClass('cake-card'));
     assert.equal(textOf(sparkle, 'cake-photo'), occ('new-year').emoji);
     assert.equal(sparkle.find(byTag('IMG')), null);
@@ -846,7 +846,7 @@ describe('SPC-PG public/specials.html (fake DOM, today = 8 Dec 2026)', () => {
     // The only IMG is the cake's own picture; the name is its alt text, not parsed markup.
     const imgs = card.findAll(byTag('IMG'));
     assert.equal(imgs.length, 1);
-    assert.deepEqual(imgs[0].attributes, { src: '/images/christmas-plum-cake.svg', alt: evil, loading: 'lazy' });
+    assert.deepEqual(imgs[0].attributes, { src: '/images/christmas-plum-cake.jpeg', alt: evil, loading: 'lazy' });
     assert.equal(card.find(byTag('B')), null);
   });
 
@@ -1289,14 +1289,14 @@ describe('SPIC-PG special cake pictures on specials.html and the main menu (fake
     assert.deepEqual(SPECIAL_CAKES.filter((c) => c.imageUrl).map((c) => c.name), ['Christmas Plum Cake', 'Chocolate Yule Log']);
   });
 
-  test('SPIC-PG-P-02 the Yule Log card shows /images/chocolate-yule-log.svg', async () => {
+  test('SPIC-PG-P-02 the Yule Log card shows /images/chocolate-yule-log.jpeg', async () => {
     const { card } = cardsByName(await renderSpecials(await menuAt(at(2026, 12, 8)))).get('Chocolate Yule Log');
-    assert.deepEqual(card.find(byTag('IMG')).attributes, { src: '/images/chocolate-yule-log.svg', alt: 'Chocolate Yule Log', loading: 'lazy' });
+    assert.deepEqual(card.find(byTag('IMG')).attributes, { src: '/images/chocolate-yule-log.jpeg', alt: 'Chocolate Yule Log', loading: 'lazy' });
   });
 
   test('SPIC-PG-E-03 a "Coming soon" Christmas card (10 Jan 2027) still shows the picture, with a disabled button', async () => {
     const { card } = cardsByName(await renderSpecials(await menuAt(at(2027, 1, 10)))).get('Christmas Plum Cake');
-    assert.equal(card.find(byTag('IMG')).attributes.src, '/images/christmas-plum-cake.svg');
+    assert.equal(card.find(byTag('IMG')).attributes.src, '/images/christmas-plum-cake.jpeg');
     assert.equal(card.find(byTag('A')), null);
     assert.equal(card.find(byClass('disabled')).textContent, 'Coming soon');
   });
@@ -1304,13 +1304,13 @@ describe('SPIC-PG special cake pictures on specials.html and the main menu (fake
   test('SPIC-PG-E-04 a renamed plum cake keeps its picture and uses the new name as alt text', async () => {
     const { card } = cardsByName(await renderSpecials(await menuAt(at(2026, 12, 8), (db) =>
       db.prepare("UPDATE cakes SET name = 'Plum Cake' WHERE id = ?").run(PLUM)))).get('Plum Cake');
-    assert.deepEqual(card.find(byTag('IMG')).attributes, { src: '/images/christmas-plum-cake.svg', alt: 'Plum Cake', loading: 'lazy' });
+    assert.deepEqual(card.find(byTag('IMG')).attributes, { src: '/images/christmas-plum-cake.jpeg', alt: 'Plum Cake', loading: 'lazy' });
   });
 
   test('SPIC-PG-E-05 a hidden Yule Log has no card at all (picture or not)', async () => {
     const cards = cardsByName(await renderSpecials(await menuAt(at(2026, 12, 8), (db) => setAvailable(db, YULE, false))));
     assert.equal(cards.has('Chocolate Yule Log'), false);
-    assert.equal(cards.get('Christmas Plum Cake').card.find(byTag('IMG')).attributes.src, '/images/christmas-plum-cake.svg');
+    assert.equal(cards.get('Christmas Plum Cake').card.find(byTag('IMG')).attributes.src, '/images/christmas-plum-cake.jpeg');
   });
 
   test('SPIC-IDX-P-06 the main menu still shows only the six regular cakes, and none of the special pictures', async () => {

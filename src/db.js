@@ -3,6 +3,14 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { STARTER_CAKES, SPECIAL_CAKES } from './config.js';
 
+// Pictures we used to ship and have since replaced (the files are gone), each with its replacement.
+// A special still pointing at one of these gets a working picture on startup.
+export const RETIRED_PICTURE_REPLACEMENTS = {
+  '/images/christmas-plum-cake.svg': '/images/christmas-plum-cake.jpeg',
+  '/images/chocolate-yule-log.svg': '/images/chocolate-yule-log.jpeg',
+};
+export const RETIRED_PICTURES = Object.keys(RETIRED_PICTURE_REPLACEMENTS);
+
 const SCHEMA = `
   PRAGMA foreign_keys = ON;
 
@@ -136,11 +144,16 @@ export function openDb(file) {
     for (const c of SPECIAL_CAKES) insertSpecial(c);
   }
 
-  // Special cakes made before they had pictures get theirs (matched by name, only while still empty,
-  // so a picture set some other way is never replaced).
-  const fillPicture = db.prepare(
-    'UPDATE cakes SET image_url = ? WHERE name = ? AND occasion IS NOT NULL AND image_url IS NULL',
-  );
-  for (const c of SPECIAL_CAKES) if (c.imageUrl) fillPicture.run(c.imageUrl, c.name);
+  // Special cakes made before they had pictures get theirs (matched by name, only while still empty
+  // or still showing one of our retired pictures, so a picture set some other way is never replaced).
+  const fillPicture = db.prepare(`
+    UPDATE cakes SET image_url = ? WHERE name = ? AND occasion IS NOT NULL
+      AND (image_url IS NULL OR image_url IN (SELECT value FROM json_each(?)))`);
+  const retired = JSON.stringify(RETIRED_PICTURES);
+  for (const c of SPECIAL_CAKES) if (c.imageUrl) fillPicture.run(c.imageUrl, c.name, retired);
+  // Anything still on a retired picture after that (a special renamed before the switch, so the name
+  // match missed it) gets that picture's replacement, so no card is left with a broken image.
+  const swapRetired = db.prepare('UPDATE cakes SET image_url = ? WHERE image_url = ? AND occasion IS NOT NULL');
+  for (const [oldUrl, newUrl] of Object.entries(RETIRED_PICTURE_REPLACEMENTS)) swapRetired.run(newUrl, oldUrl);
   return db;
 }

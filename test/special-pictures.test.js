@@ -1,14 +1,15 @@
-// Pictures for the Christmas Plum Cake and Chocolate Yule Log specials (test cycle 2026-12-08).
-// Case IDs (SPIC-*) match docs/test-reports/2026-12-08-special-cake-pictures.md.
+// Pictures for the Christmas Plum Cake and Chocolate Yule Log specials (test cycles 2026-12-08).
+// First drawn as SVGs (docs/test-reports/2026-12-08-special-cake-pictures.md), then replaced by the
+// owner's photos (docs/test-reports/2026-12-08-special-cake-photos.md: SPIC-JPG-*, SPIC-RET-*).
 // Databases are ':memory:' or fresh files under the OS temp folder, never data/cakes.db.
 // The specials page markup cases (SPIC-PG-*) live in specials.test.js next to its fake DOM.
 import { describe, test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync, statSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { openDb } from '../src/db.js';
+import { openDb, RETIRED_PICTURES, RETIRED_PICTURE_REPLACEMENTS } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { STARTER_CAKES, SPECIAL_CAKES } from '../src/config.js';
 
@@ -17,11 +18,39 @@ const NOW = new Date(2026, 11, 8, 12, 0, 0);
 const PLUM_NAME = 'Christmas Plum Cake';
 const YULE_NAME = 'Chocolate Yule Log';
 const PICTURES = {
+  [PLUM_NAME]: '/images/christmas-plum-cake.jpeg',
+  [YULE_NAME]: '/images/chocolate-yule-log.jpeg',
+};
+const OLD_SVGS = {
   [PLUM_NAME]: '/images/christmas-plum-cake.svg',
   [YULE_NAME]: '/images/chocolate-yule-log.svg',
 };
-const MAX_SVG_BYTES = 8 * 1024; // "small": hand-drawn illustrations, far below a photo
-const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+// "Reasonable size": a real photo (the starter photos are 25–74 KB), but not a multi-megabyte original.
+const MIN_JPEG_BYTES = 5 * 1024;
+const MAX_JPEG_BYTES = 200 * 1024;
+const MIN_JPEG_SIDE = 250; // px: wider than a card photo on a normal screen (cards are at least 200px)
+const fileUrl = (rel) => new URL(`../${rel}`, import.meta.url);
+const readBytes = (rel) => readFileSync(fileUrl(rel));
+
+/** Width and height from a baseline/progressive JPEG's SOF marker, plus the list of marker types before the image data. */
+function jpegInfo(buf) {
+  assert.ok(buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff, 'does not start with the JPEG SOI marker FF D8 FF');
+  assert.deepEqual([buf[buf.length - 2], buf[buf.length - 1]], [0xff, 0xd9], 'does not end with the JPEG EOI marker FF D9');
+  const markers = [];
+  let size = null;
+  for (let i = 2; i + 4 <= buf.length;) {
+    const marker = buf.readUInt16BE(i);
+    if (marker === 0xffda) break; // start of scan: image data follows
+    const len = buf.readUInt16BE(i + 2);
+    markers.push(marker);
+    if (marker >= 0xffc0 && marker <= 0xffcf && ![0xffc4, 0xffc8, 0xffcc].includes(marker)) {
+      size = { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7) };
+    }
+    i += 2 + len;
+  }
+  assert.ok(size, 'no SOF marker');
+  return { ...size, markers };
+}
 
 const dirs = [];
 afterEach(() => {
@@ -64,7 +93,7 @@ function makePreOccasionDb(extraNames = []) {
 
 // ---------------------------------------------------------------------------------------------
 describe('SPIC-CFG config', () => {
-  test('SPIC-CFG-P-01 exactly the plum cake and the yule log have an imageUrl, each pointing to an existing SVG', () => {
+  test('SPIC-CFG-P-01 exactly the plum cake and the yule log have an imageUrl, each pointing to an existing JPEG photo', () => {
     const withPicture = SPECIAL_CAKES.filter((c) => c.imageUrl);
     assert.deepEqual(Object.fromEntries(withPicture.map((c) => [c.name, c.imageUrl])), PICTURES);
     assert.deepEqual(withPicture.map((c) => c.occasion), ['christmas', 'christmas']);
@@ -207,14 +236,25 @@ describe('SPIC-API menu and serving the pictures', () => {
   });
 
   for (const [name, url] of Object.entries(PICTURES)) {
-    test(`SPIC-API-P-02 GET ${url} is served as image/svg+xml with the anti-framing headers (${name})`, async () => {
+    test(`SPIC-API-P-02 GET ${url} is served as image/jpeg, byte for byte, with the anti-framing headers (${name})`, async () => {
       srv = await startServer();
       const res = await fetch(`${srv.base}${url}`);
       assert.equal(res.status, 200);
-      assert.match(res.headers.get('content-type'), /^image\/svg\+xml\b/);
+      assert.equal(res.headers.get('content-type'), 'image/jpeg');
       assert.equal(res.headers.get('x-frame-options'), 'DENY');
       assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/);
-      assert.equal(await res.text(), read(`public${url}`));
+      assert.deepEqual(Buffer.from(await res.arrayBuffer()), readBytes(`public${url}`));
+    });
+  }
+
+  for (const url of RETIRED_PICTURES) {
+    test(`SPIC-API-N-06 the retired drawing ${url} is gone: 404 with the anti-framing headers`, async () => {
+      srv = await startServer();
+      const res = await fetch(`${srv.base}${url}`);
+      assert.equal(res.status, 404);
+      assert.equal(res.headers.get('x-frame-options'), 'DENY');
+      assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+      assert.equal(await res.text(), 'Not found.');
     });
   }
 
@@ -249,133 +289,260 @@ describe('SPIC-API menu and serving the pictures', () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// Tiny XML parser (same rules as background.test.js): elements, quoted attributes, comments, text.
-function parseXml(src) {
-  let s = src.replace(/^﻿/, '').replace(/^<\?xml[^?]*\?>/, '');
-  if (/<!DOCTYPE|<!ENTITY|<!\[CDATA\[|<\?/i.test(s)) throw new Error('DOCTYPE, ENTITY, CDATA or processing instruction not allowed');
-  const root = { name: '#root', attrs: {}, children: [] };
-  const stack = [root];
-  const tagRe = /<!--([\s\S]*?)-->|<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[A-Za-z_][\w:.-]*\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>/y;
-  let i = 0;
-  const checkText = (text) => {
-    if (text.includes('<') || text.includes('>')) throw new Error(`stray angle bracket near ${JSON.stringify(text.slice(0, 30))}`);
-    for (const m of text.matchAll(/&([^;\s]*);?/g)) {
-      if (!/^&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);$/i.test(m[0])) throw new Error(`bad entity ${m[0]}`);
-    }
-  };
-  while (i < s.length) {
-    const next = s.indexOf('<', i);
-    const text = s.slice(i, next === -1 ? s.length : next);
-    checkText(text);
-    if (text.trim() && stack.length === 1) throw new Error('text outside the root element');
-    if (next === -1) break;
-    tagRe.lastIndex = next;
-    const m = tagRe.exec(s);
-    if (!m) throw new Error(`malformed tag at offset ${next}`);
-    i = tagRe.lastIndex;
-    if (m[1] !== undefined) {
-      if (m[1].includes('--') || m[1].endsWith('-')) throw new Error('"--" inside a comment');
-      continue;
-    }
-    const [, , close, name, attrText, selfClose] = m;
-    if (close) {
-      if (attrText.trim() || selfClose) throw new Error(`bad closing tag </${name}>`);
-      const open = stack.pop();
-      if (open.name !== name) throw new Error(`</${name}> closes <${open.name}>`);
-      continue;
-    }
-    const attrs = {};
-    for (const a of attrText.matchAll(/([A-Za-z_][\w:.-]*)\s*=\s*("([^"]*)"|'([^']*)')/g)) {
-      if (a[1] in attrs) throw new Error(`duplicate attribute ${a[1]} on <${name}>`);
-      checkText(a[3] ?? a[4]);
-      attrs[a[1]] = a[3] ?? a[4];
-    }
-    const parent = stack[stack.length - 1];
-    if (parent === root && root.children.length) throw new Error('more than one root element');
-    const node = { name, attrs, children: [] };
-    parent.children.push(node);
-    if (!selfClose) stack.push(node);
-  }
-  if (stack.length !== 1) throw new Error(`<${stack[stack.length - 1].name}> is never closed`);
-  if (root.children.length !== 1) throw new Error('no root element');
-  return root.children[0];
-}
-const allNodes = (n) => [n, ...n.children.flatMap(allNodes)];
+// The owner's photos that replaced the drawings.
+describe('SPIC-JPG the photo files in public/images', () => {
+  for (const [name, url] of Object.entries(PICTURES)) {
+    const file = `public${url}`;
 
-describe('SPIC-SVG parseXml sanity (the checker itself rejects broken files)', () => {
-  test('SPIC-SVG-N-00 unclosed tags, a DOCTYPE and a stray "<" are rejected', () => {
-    assert.throws(() => parseXml('<svg><g></svg>'), /closes/);
-    assert.throws(() => parseXml('<!DOCTYPE svg><svg/>'), /DOCTYPE/);
-    assert.throws(() => parseXml('<svg>a < b</svg>'), /malformed tag|stray/);
+    test(`SPIC-JPG-P-01 ${file} exists and is a real JPEG (starts FF D8 FF, ends FF D9, has a size marker) (${name})`, () => {
+      const { w, h } = jpegInfo(readBytes(file));
+      assert.ok(w > 0 && h > 0, `${w}×${h}`);
+    });
+
+    test(`SPIC-JPG-B-02 ${file} is a reasonable size: ${MIN_JPEG_BYTES}–${MAX_JPEG_BYTES} bytes, each side at least ${MIN_JPEG_SIDE}px`, () => {
+      const bytes = statSync(fileUrl(file)).size;
+      assert.ok(bytes >= MIN_JPEG_BYTES && bytes <= MAX_JPEG_BYTES, `${bytes} bytes`);
+      const { w, h } = jpegInfo(readBytes(file));
+      assert.ok(Math.min(w, h) >= MIN_JPEG_SIDE, `${w}×${h}`);
+    });
+
+    test(`SPIC-JPG-E-03 ${file} carries no EXIF/XMP block (APP1): no hidden rotation, camera data or location`, () => {
+      // An EXIF Orientation tag would make the browser turn the photo; GPS tags would publish where it was taken.
+      assert.equal(jpegInfo(readBytes(file)).markers.includes(0xffe1), false);
+    });
+  }
+
+  test('SPIC-JPG-B-04 the plum cake photo is 4:3 to within one pixel (same shape as the card box, so no cropping)', () => {
+    const { w, h } = jpegInfo(readBytes(`public${PICTURES[PLUM_NAME]}`));
+    assert.ok(w > h, `${w}×${h} is not landscape`);
+    assert.ok(Math.abs(h - (w * 3) / 4) < 1, `${w}×${h} is not 4:3 (4:3 height would be ${(w * 3) / 4})`);
+  });
+
+  test('SPIC-JPG-E-05 the yule log photo is square; object-fit: cover centres it in the 4:3 box', () => {
+    const { w, h } = jpegInfo(readBytes(`public${PICTURES[YULE_NAME]}`));
+    assert.equal(w, h, `${w}×${h}`);
+    const css = readFileSync(fileUrl('public/styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.match(css, /\.cake-photo img\s*\{[^}]*object-fit:\s*cover/);
+  });
+
+  test('SPIC-JPG-E-08 the two photos are different files from each other and from every starter photo', () => {
+    const all = [...STARTER_CAKES, ...SPECIAL_CAKES].map((c) => c.imageUrl).filter(Boolean);
+    const contents = new Map(all.map((u) => [u, readBytes(`public${u}`).toString('base64')]));
+    for (const u of Object.values(PICTURES)) {
+      assert.deepEqual(all.filter((o) => o !== u && contents.get(o) === contents.get(u)), [], `${u} duplicates another photo`);
+    }
+  });
+
+  test('SPIC-JPG-N-06 the retired SVG drawings are gone from public/images', () => {
+    for (const url of Object.values(OLD_SVGS)) assert.equal(existsSync(fileUrl(`public${url}`)), false, url);
+  });
+
+  test('SPIC-JPG-N-07 no file in public/ or views/ refers to a retired drawing (by path or file name)', () => {
+    const names = RETIRED_PICTURES.map((p) => p.split('/').pop());
+    const hits = [];
+    const walk = (rel) => {
+      for (const e of readdirSync(fileUrl(rel), { withFileTypes: true })) {
+        const child = `${rel}/${e.name}`;
+        if (e.isDirectory()) walk(child);
+        else if (/\.(html|js|css|svg|json|txt|webmanifest)$/i.test(e.name)) {
+          const text = readFileSync(fileUrl(child), 'utf8');
+          for (const n of names) if (text.includes(n)) hits.push(`${child}: ${n}`);
+        }
+      }
+    };
+    walk('public');
+    walk('views');
+    assert.deepEqual(hits, []);
   });
 });
 
-for (const [name, url] of Object.entries(PICTURES)) {
-  const file = `public${url}`;
-  const src = read(file);
-  const root = parseXml(src);
-  const nodes = allNodes(root);
-  const ids = new Set(nodes.map((n) => n.attrs.id).filter(Boolean));
-
-  describe(`SPIC-SVG ${file}`, () => {
-    test('SPIC-SVG-P-01 is well-formed XML with one <svg> root in the SVG namespace', () => {
-      assert.equal(root.name, 'svg');
-      assert.equal(root.attrs.xmlns, 'http://www.w3.org/2000/svg');
-    });
-
-    test('SPIC-SVG-P-02 is 800×600 with a 4:3 viewBox (matches the 4:3 cake photo frame)', () => {
-      assert.deepEqual([root.attrs.width, root.attrs.height], ['800', '600']);
-      const vb = root.attrs.viewBox.trim().split(/[\s,]+/).map(Number);
-      assert.equal(vb.length, 4);
-      assert.ok(vb.every(Number.isFinite), root.attrs.viewBox);
-      assert.ok(vb[2] > 0 && vb[3] > 0, 'viewBox has no size');
-      assert.equal(vb[2] * 3, vb[3] * 4, `viewBox ${root.attrs.viewBox} is not 4:3`);
-    });
-
-    test('SPIC-SVG-P-03 has role="img" and an aria-label naming the cake', () => {
-      assert.equal(root.attrs.role, 'img');
-      assert.equal(root.attrs['aria-label'].toLowerCase(), name.toLowerCase());
-    });
-
-    test(`SPIC-SVG-B-04 is small: at most ${MAX_SVG_BYTES} bytes`, () => {
-      const bytes = statSync(new URL(`../${file}`, import.meta.url)).size;
-      assert.ok(bytes > 0 && bytes <= MAX_SVG_BYTES, `${bytes} bytes`);
-    });
-
-    test('SPIC-SVG-N-05 contains no <script>, event handlers, <foreignObject> or embedding/animation elements', () => {
-      const banned = /^(script|foreignObject|style|a|image|iframe|object|embed|animate|animateTransform|animateMotion|set|handler|listener)$/i;
-      assert.deepEqual(nodes.filter((n) => banned.test(n.name)).map((n) => n.name), []);
-      assert.deepEqual(nodes.flatMap((n) => Object.keys(n.attrs).filter((a) => /^on/i.test(a))), []);
-      assert.doesNotMatch(src, /<\s*script|javascript:|data:|https?:\/\/(?!www\.w3\.org\/2000\/svg")/i);
-    });
-
-    test('SPIC-SVG-N-06 every href and url() points to an id inside the same file', () => {
-      const refs = [];
-      for (const n of nodes) {
-        for (const [k, v] of Object.entries(n.attrs)) {
-          if (/^(xlink:)?href$/i.test(k)) refs.push(v);
-          for (const m of v.matchAll(/url\(\s*([^)]*)\)/g)) refs.push(m[1].replace(/^['"]|['"]$/g, ''));
-        }
-      }
-      for (const r of refs) {
-        assert.match(r, /^#[\w-]+$/, `external reference ${r}`);
-        assert.ok(ids.has(r.slice(1)), `${r} points to no id`);
-      }
-    });
-
-    test('SPIC-SVG-E-07 the first drawn shape is a background that covers the whole (cropped) viewBox', () => {
-      const [vx, vy, vw, vh] = root.attrs.viewBox.trim().split(/[\s,]+/).map(Number);
-      const first = root.children.find((n) => n.name !== 'defs' && n.name !== 'title' && n.name !== 'desc');
-      assert.equal(first.name, 'rect');
-      const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((k) => Number(first.attrs[k] ?? 0));
-      assert.ok(x <= vx && y <= vy && x + w >= vx + vw && y + h >= vy + vh,
-        `background ${x},${y} ${w}×${h} does not cover viewBox ${root.attrs.viewBox}`);
-      assert.equal(first.attrs.opacity, undefined);
-    });
-
-    test('SPIC-SVG-E-08 ids are unique', () => {
-      const all = nodes.map((n) => n.attrs.id).filter(Boolean);
-      assert.equal(new Set(all).size, all.length);
-    });
+// ---------------------------------------------------------------------------------------------
+// Start-up switch: specials still showing a retired drawing get the photo (src/db.js RETIRED_PICTURES).
+describe('SPIC-RET retired pictures are replaced on startup (temp files)', () => {
+  /** A database file whose specials still point at the old drawings (as a database from the SVG days would). */
+  const makeSvgDb = (change) => makePrePictureDb((d) => {
+    const set = d.prepare('UPDATE cakes SET image_url = ? WHERE name = ? AND occasion IS NOT NULL');
+    for (const [name, url] of Object.entries(OLD_SVGS)) set.run(url, name);
+    if (change) change(d);
   });
-}
+  const urlOf = (db, name, regular = false) =>
+    db.prepare(`SELECT image_url FROM cakes WHERE name = ? AND occasion IS ${regular ? '' : 'NOT '}NULL`).get(name).image_url;
+
+  test('SPIC-RET-CFG-01 RETIRED_PICTURES is exactly the two old drawings and never overlaps the current imageUrls', () => {
+    assert.deepEqual([...RETIRED_PICTURES].sort(), Object.values(OLD_SVGS).sort());
+    const current = new Set([...SPECIAL_CAKES, ...STARTER_CAKES].map((c) => c.imageUrl).filter(Boolean));
+    assert.deepEqual(RETIRED_PICTURES.filter((p) => current.has(p)), []);
+  });
+
+  test('SPIC-RET-P-01 both specials showing their old SVG get their JPEG; nothing else changes; the order is kept', () => {
+    const file = makeSvgDb();
+    const raw = new DatabaseSync(file);
+    const cols = 'id, name, description, flavour, base_price_cents, recipe, available, occasion';
+    const before = raw.prepare(`SELECT ${cols} FROM cakes ORDER BY id`).all();
+    const regular = raw.prepare('SELECT name, image_url FROM cakes WHERE occasion IS NULL ORDER BY id').all();
+    raw.close();
+
+    const db = openDb(file);
+    assert.deepEqual(specialPictures(db), expectedSpecials());
+    assert.deepEqual(db.prepare(`SELECT ${cols} FROM cakes ORDER BY id`).all(), before);
+    assert.deepEqual(db.prepare('SELECT name, image_url FROM cakes WHERE occasion IS NULL ORDER BY id').all(), regular);
+    assert.deepEqual({ ...db.prepare('SELECT ref, total_cents FROM orders').get() }, { ref: 'ref-old', total_cents: 110000 });
+    db.close();
+  });
+
+  for (const [name, svg] of Object.entries(OLD_SVGS)) {
+    test(`SPIC-RET-P-02 only ${name} still on its SVG (the other already switched): it gets ${PICTURES[name]}`, () => {
+      const db = openDb(makePrePictureDb((d) => {
+        d.prepare('UPDATE cakes SET image_url = ? WHERE name = ? AND occasion IS NOT NULL').run(svg, name);
+        for (const [n, url] of Object.entries(PICTURES)) if (n !== name) d.prepare('UPDATE cakes SET image_url = ? WHERE name = ?').run(url, n);
+      }));
+      assert.deepEqual(specialPictures(db), expectedSpecials());
+      db.close();
+    });
+  }
+
+  test('SPIC-RET-P-03 an empty (NULL) picture is still filled, next to one on its retired SVG', () => {
+    const db = openDb(makeSvgDb((d) => d.prepare('UPDATE cakes SET image_url = NULL WHERE name = ?').run(YULE_NAME)));
+    assert.deepEqual([urlOf(db, PLUM_NAME), urlOf(db, YULE_NAME)], [PICTURES[PLUM_NAME], PICTURES[YULE_NAME]]);
+    db.close();
+  });
+
+  test('SPIC-RET-N-04 a picture the owner set some other way is never replaced (also an .svg that is not retired)', () => {
+    const db = openDb(makeSvgDb((d) => {
+      d.prepare("UPDATE cakes SET image_url = '/images/my-plum.jpeg' WHERE name = ?").run(PLUM_NAME);
+      d.prepare("UPDATE cakes SET image_url = '/images/my-yule.svg' WHERE name = ?").run(YULE_NAME);
+    }));
+    assert.deepEqual([urlOf(db, PLUM_NAME), urlOf(db, YULE_NAME)], ['/images/my-plum.jpeg', '/images/my-yule.svg']);
+    db.close();
+  });
+
+  test('SPIC-RET-B-05 only the exact retired path counts: other case, a query string, a trailing space, the bare file name or "" are left alone', () => {
+    for (const odd of ['/images/Christmas-Plum-Cake.svg', '/images/christmas-plum-cake.svg?v=2', '/images/christmas-plum-cake.svg ',
+      'christmas-plum-cake.svg', '']) {
+      const db = openDb(makeSvgDb((d) => d.prepare('UPDATE cakes SET image_url = ? WHERE name = ?').run(odd, PLUM_NAME)));
+      assert.equal(urlOf(db, PLUM_NAME), odd, JSON.stringify(odd));
+      assert.equal(urlOf(db, YULE_NAME), PICTURES[YULE_NAME]);
+      db.close();
+    }
+  });
+
+  test('SPIC-RET-N-06 a regular cake (no occasion) on a retired SVG path is untouched, also one named like a special', () => {
+    const db = openDb(makeSvgDb((d) => {
+      d.prepare("UPDATE cakes SET image_url = ? WHERE name = 'Red Velvet'").run(OLD_SVGS[PLUM_NAME]);
+      d.prepare("INSERT INTO cakes (name, description, flavour, base_price_cents, image_url) VALUES (?, 'Owner cake.', 'Chocolate', 99900, ?)")
+        .run(YULE_NAME, OLD_SVGS[YULE_NAME]);
+    }));
+    assert.equal(urlOf(db, 'Red Velvet', true), OLD_SVGS[PLUM_NAME]);
+    assert.equal(urlOf(db, YULE_NAME, true), OLD_SVGS[YULE_NAME]);
+    assert.equal(urlOf(db, YULE_NAME), PICTURES[YULE_NAME], 'the special itself still switches');
+    db.close();
+  });
+
+  // SPIC-OPEN-01 (fixed 2026-12-08): a renamed special still on a drawing used to keep the deleted SVG
+  // path and show a broken image. It now gets that drawing's photo (RETIRED_PICTURE_REPLACEMENTS).
+  for (const [name, svg] of Object.entries(OLD_SVGS)) {
+    test(`SPIC-RET-E-07 a renamed special still on ${svg} gets the mapped photo; no new ${name} is inserted`, () => {
+      const db = openDb(makeSvgDb((d) => d.prepare("UPDATE cakes SET name = 'Renamed special' WHERE name = ? AND occasion IS NOT NULL").run(name)));
+      assert.equal(urlOf(db, 'Renamed special'), RETIRED_PICTURE_REPLACEMENTS[svg]);
+      assert.equal(RETIRED_PICTURE_REPLACEMENTS[svg], PICTURES[name]);
+      for (const [other, url] of Object.entries(PICTURES)) if (other !== name) assert.equal(urlOf(db, other), url);
+      assert.equal(db.prepare('SELECT COUNT(*) AS n FROM cakes WHERE name = ?').get(name).n, 0, 'no new special inserted');
+      db.close();
+    });
+  }
+
+  test('SPIC-RET-E-12 a renamed, hidden special on its SVG gets the mapped photo and stays hidden', () => {
+    const db = openDb(makeSvgDb((d) => d.prepare("UPDATE cakes SET name = 'Old Yule', available = 0 WHERE name = ? AND occasion IS NOT NULL").run(YULE_NAME)));
+    assert.deepEqual({ ...db.prepare("SELECT image_url, available FROM cakes WHERE name = 'Old Yule'").get() },
+      { image_url: PICTURES[YULE_NAME], available: 0 });
+    db.close();
+  });
+
+  test('SPIC-RET-E-13 a renamed special on the OTHER cake\'s drawing gets the photo mapped from that drawing (the path, not the name, decides)', () => {
+    const db = openDb(makeSvgDb((d) => d.prepare("UPDATE cakes SET name = 'Plum Cake', image_url = ? WHERE name = ?").run(OLD_SVGS[YULE_NAME], PLUM_NAME)));
+    assert.equal(urlOf(db, 'Plum Cake'), PICTURES[YULE_NAME]);
+    db.close();
+  });
+
+  test('SPIC-RET-E-14 renamed special: reopening is idempotent, and an owner picture set later survives', () => {
+    const file = makeSvgDb((d) => d.prepare("UPDATE cakes SET name = 'Plum Cake' WHERE name = ?").run(PLUM_NAME));
+    const first = openDb(file);
+    const after = pictures(first);
+    assert.equal(urlOf(first, 'Plum Cake'), PICTURES[PLUM_NAME]);
+    first.close();
+    for (let i = 0; i < 2; i++) {
+      const again = openDb(file);
+      assert.deepEqual(pictures(again), after);
+      again.close();
+    }
+    const owner = openDb(file);
+    owner.prepare("UPDATE cakes SET image_url = '/images/my-plum.jpeg' WHERE name = 'Plum Cake'").run();
+    owner.close();
+    const last = openDb(file);
+    assert.equal(urlOf(last, 'Plum Cake'), '/images/my-plum.jpeg');
+    last.close();
+  });
+
+  test('SPIC-RET-CFG-02 every replacement is an existing file in public/images and one of the SPECIAL_CAKES imageUrls', () => {
+    assert.deepEqual(RETIRED_PICTURES, Object.keys(RETIRED_PICTURE_REPLACEMENTS));
+    const specialUrls = SPECIAL_CAKES.map((c) => c.imageUrl).filter(Boolean);
+    for (const [oldUrl, newUrl] of Object.entries(RETIRED_PICTURE_REPLACEMENTS)) {
+      assert.match(newUrl, /^\/images\/[a-z0-9-]+\.jpeg$/, oldUrl);
+      assert.ok(statSync(fileUrl(`public${newUrl}`)).isFile(), newUrl);
+      assert.ok(specialUrls.includes(newUrl), `${newUrl} is not a SPECIAL_CAKES imageUrl`);
+      assert.equal(RETIRED_PICTURES.includes(newUrl), false, `${newUrl} is itself retired`);
+    }
+    // Each drawing maps to the photo of the cake it was drawn for.
+    assert.deepEqual(Object.fromEntries(Object.entries(OLD_SVGS).map(([n, svg]) => [n, RETIRED_PICTURE_REPLACEMENTS[svg]])), PICTURES);
+  });
+
+  // Guards the order of the two start-up steps: the name match runs first, so the plum cake gets the plum photo;
+  // if the path swap ran first it would get the yule log photo.
+  test('SPIC-RET-E-08 a special showing the other cake\'s retired drawing gets its own photo (name step runs before the path swap)', () => {
+    const db = openDb(makeSvgDb((d) => d.prepare('UPDATE cakes SET image_url = ? WHERE name = ?').run(OLD_SVGS[YULE_NAME], PLUM_NAME)));
+    assert.deepEqual([urlOf(db, PLUM_NAME), urlOf(db, YULE_NAME)], [PICTURES[PLUM_NAME], PICTURES[YULE_NAME]]);
+    db.close();
+  });
+
+  test('SPIC-RET-E-09 a hidden special on its SVG switches too and stays hidden', () => {
+    const db = openDb(makeSvgDb((d) => d.prepare('UPDATE cakes SET available = 0 WHERE name = ?').run(YULE_NAME)));
+    assert.deepEqual({ ...db.prepare('SELECT image_url, available FROM cakes WHERE name = ?').get(YULE_NAME) },
+      { image_url: PICTURES[YULE_NAME], available: 0 });
+    db.close();
+  });
+
+  test('SPIC-RET-E-10 idempotent: reopening changes nothing more, and an owner picture set in between survives', () => {
+    const file = makeSvgDb();
+    const first = openDb(file);
+    const after = pictures(first);
+    first.close();
+    for (let i = 0; i < 2; i++) {
+      const again = openDb(file);
+      assert.deepEqual(pictures(again), after);
+      again.close();
+    }
+    const owner = openDb(file);
+    owner.prepare("UPDATE cakes SET image_url = '/images/my-plum.jpeg' WHERE name = ?").run(PLUM_NAME);
+    owner.close();
+    const last = openDb(file);
+    assert.equal(urlOf(last, PLUM_NAME), '/images/my-plum.jpeg');
+    assert.equal(last.prepare('SELECT COUNT(*) AS n FROM cakes').get().n, STARTER_CAKES.length + SPECIAL_CAKES.length);
+    last.close();
+  });
+
+  test('SPIC-RET-E-11 after the switch /api/menu lists the photos and every special picture URL answers 200', async () => {
+    const db = openDb(makeSvgDb());
+    const app = createApp({ db, adminPassword: PASSWORD, now: () => NOW });
+    const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+    try {
+      const base = `http://127.0.0.1:${server.address().port}`;
+      const menu = await (await fetch(`${base}/api/menu`)).json();
+      const urls = menu.specials.map((c) => c.image_url).filter(Boolean);
+      assert.deepEqual(urls.sort(), Object.values(PICTURES).sort());
+      for (const u of urls) assert.equal((await fetch(`${base}${u}`)).status, 200, u);
+    } finally {
+      await new Promise((r) => { server.closeAllConnections(); server.close(r); });
+      db.close();
+    }
+  });
+});
