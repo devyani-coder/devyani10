@@ -391,7 +391,7 @@ describe('SPH-CRED docs/image-credits.md', () => {
     assert.deepEqual(missingCredits(SPECIAL_CAKES.map((c) => nameOf(c.imageUrl)), credits), []);
   });
 
-  test('SPH-CRED-P-02 every photo not supplied by the owner has a table row: cake name, a Wikimedia Commons file link, an author, CC0 or Public domain', () => {
+  test('SPH-CRED-P-02 every photo not supplied by the owner has a table row: cake name, a Wikimedia Commons or Flickr link, an author, CC0 or Public domain', () => {
     const others = jpegs.filter((f) => !OWNER_PHOTOS.includes(f));
     assert.deepEqual(others.sort(), Object.values(PHOTOS).map(nameOf).sort());
     for (const f of others) {
@@ -399,7 +399,8 @@ describe('SPH-CRED docs/image-credits.md', () => {
       assert.ok(row, `${f} has no table row`);
       const [, cake, source, author, licence] = row;
       assert.equal(SPECIAL_CAKES.find((c) => nameOf(c.imageUrl) === f).name, cake, f);
-      assert.match(source, /\]\(https:\/\/commons\.wikimedia\.org\/wiki\/File:[^)\s]+\)$/, f);
+      // A link to the original: a Commons file page or a Flickr photo page (a note may follow the link).
+      assert.match(source, /\]\(https:\/\/(commons\.wikimedia\.org\/wiki\/File:|www\.flickr\.com\/photos\/)[^)\s]+\)/, f);
       assert.ok(author.length > 0, `${f}: no author`);
       assert.match(licence, /^(CC0|Public domain)$/, `${f}: licence "${licence}" is not CC0 or public domain`);
     }
@@ -415,5 +416,16 @@ describe('SPH-CRED docs/image-credits.md', () => {
     for (const f of Object.values(PHOTOS).map(nameOf)) {
       assert.equal(credits.split(/\r?\n/).filter((l) => l.startsWith(`| \`${f}\``)).length, 1, f);
     }
+  });
+});
+
+// SPH-REG-01: the Pumpkin Spice photo was replaced on 9 Dec 2026 because the earlier one showed pecans
+// and pumpkin seeds that the cake's description doesn't mention. Guard against the old file coming back.
+describe('SPH-REG pumpkin spice photo', () => {
+  test('SPH-REG-01 pumpkin-spice-cake.jpeg is not the earlier photo with nuts and seeds', async () => {
+    const { createHash } = await import('node:crypto');
+    const current = createHash('sha256').update(readFileSync(fileUrl('public/images/pumpkin-spice-cake.jpeg'))).digest('hex');
+    const OLD_PHOTO_SHA256 = 'fad08fa9ace3c6f142440fbb49108fa0296b75d5c4132b6bb9e741dbd15002da';
+    assert.notEqual(current, OLD_PHOTO_SHA256);
   });
 });

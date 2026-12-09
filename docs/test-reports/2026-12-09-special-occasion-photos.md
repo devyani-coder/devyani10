@@ -131,3 +131,7 @@ None new. ACC-BUG-03 and DBL-BUG-03 from earlier cycles are still open, marked t
 - `docs/test-reports/2026-12-08-special-cake-illustrations.md` now has a note at the top saying the SVG part was replaced. Its DBL-* part (the database busy timeout) still applies.
 - The credits check (SPH-CRED-P-01/P-02) fails if a photo is added to `public/images` without a credit line. It also fails for a non-owner photo whose licence isn't CC0 or public domain, so a photo with any other licence needs a test update too.
 - Case-sensitivity: on Windows, `/images/RED-VELVET-HEART.JPEG` would be served, but on Render (Linux) it would not. The tests only use the exact lowercase paths, which work on both.
+
+## Update (9 December 2026): Pumpkin Spice photo replaced
+
+The Pumpkin Spice photo showed pecans and pumpkin seeds that the cake's description doesn't mention (a nut-allergy concern, raised under SPH-07). It was replaced by a CC0 photo of a pumpkin loaf with a cinnamon-sugar crust and no nuts or seeds (Flickr, "Nutrition, Food Safety & Health", found via Openverse), re-saved at 1024×768 without camera data under the same file name. Changes: SPH-CRED-P-02 now accepts a Wikimedia Commons or Flickr link (a note may follow it); new SPH-REG-01 checks the file is not the old photo (SHA-256 of the previous version); new manual case SPH-12. Full suite: 2313 tests, 2311 pass, 0 fail, 2 todo (ACC-BUG-03, DBL-BUG-03).

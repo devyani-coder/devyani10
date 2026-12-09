@@ -338,6 +338,7 @@ Midnight Sparkle Cake, Red Velvet Heart, Strawberry Love Cake, Rose & Pistachio 
 | SPH-09 | Database from the drawing days | Copy a database made while the drawings were used (specials' `image_url` ending `.svg`) to a temp folder, set `DB_FILE` to it, `npm start`, open `/specials.html` | All nine specials show photos (no broken image), also one the owner had renamed; a special the owner gave its own picture keeps it; a second restart changes nothing | |
 | SPH-10 | Old drawing links | Open `/images/red-velvet-heart.svg` (and any other `/images/<name>.svg` except `pattern.svg`) | "Not found." (404); nothing on the site links to them | |
 | SPH-11 | After deploy | On the live site after the deploy, hard-reload `/specials.html` | All nine photos appear; none broken | |
+| SPH-12 | No unlisted ingredients | Open `/specials.html` and compare each photo with its cake's description | No photo shows nuts, seeds or other ingredients/allergens the description doesn't mention (the Pumpkin Spice photo was replaced on 9 Dec 2026 for showing pecans and seeds) | |
 | DBL-01 | Two servers on one database | With `DB_FILE` set to a temp copy, start two servers on different ports (`PORT=3005`, `PORT=3006`) at the same moment | Both start; no "database is locked" error; `/admin/cakes` shows each cake once | |
 
 ## General
