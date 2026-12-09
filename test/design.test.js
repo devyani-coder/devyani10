@@ -566,15 +566,16 @@ describe('DADM owner\'s cakes: category and vegan', () => {
     assert.equal(ordered.status, 201, JSON.stringify(ordered.body));
   });
 
-  // DES-BUG-02 (open, low): PUT is "the full cake", and category/vegan default to cake / not vegan when left out,
-  // so a client that doesn't send them (an old cached cakes page, a script) silently turns cupcakes into a cake
-  // and clears "vegan". Whether leaving them out should keep the saved values is for the owner to decide.
+  // DES-BUG-02 (fixed): PUT used to default category/vegan to cake / not vegan when left out, so a client that
+  // didn't send them (an old cached cakes page, a script) silently turned cupcakes into a cake and cleared "vegan".
+  // An edit that leaves them out now keeps the saved values.
   test('DADM-E-10 editing cupcakes without sending category/vegan keeps them cupcakes and vegan',
-    async () => { // DES-BUG-02, fixed: missing fields keep the saved values
+    async () => {
       const srv = await server();
       const c = STARTER_CUPCAKES.find((x) => x.vegan);
-      await send(srv, 'PUT', `/api/admin/cakes/${VEGAN_CUP}`,
+      const res = await send(srv, 'PUT', `/api/admin/cakes/${VEGAN_CUP}`,
         { name: c.name, description: c.description, flavour: c.flavour, basePriceCents: c.basePriceCents, available: true });
+      assert.equal(res.status, 200);
       assert.deepEqual([cakeRow(srv.db, VEGAN_CUP).category, cakeRow(srv.db, VEGAN_CUP).vegan], ['cupcake', 1]);
     });
 

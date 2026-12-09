@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openDb, RETIRED_PICTURES, RETIRED_PICTURE_REPLACEMENTS } from '../src/db.js';
 import { createApp } from '../src/app.js';
-import { STARTER_CAKES, SPECIAL_CAKES } from '../src/config.js';
+import { STARTER_CAKES, SPECIAL_CAKES, STARTER_CUPCAKES } from '../src/config.js';
 
 const NOW = new Date(2026, 11, 9, 12, 0, 0);
 // Expected from the change request, not read from config: cake name -> its new photo.
@@ -32,7 +32,9 @@ const RETIRED = {
   ...Object.fromEntries(Object.values(PHOTOS).map((u) => [u.replace(/\.jpeg$/, '.svg'), u])),
 };
 const OWNER_PHOTOS = ['classic-chocolate.jpeg', 'vanilla-berry.jpeg', 'red-velvet.jpeg', 'lemon-drizzle.jpeg',
-  'carrot-walnut.jpeg', 'salted-caramel.jpeg', 'christmas-plum-cake.jpeg', 'chocolate-yule-log.jpeg'];
+  'carrot-walnut.jpeg', 'salted-caramel.jpeg', 'christmas-plum-cake.jpeg', 'chocolate-yule-log.jpeg',
+  // The starter cupcakes' photos, supplied by the owner on 2026-12-09.
+  'vanilla-sprinkle-cupcakes.jpeg', 'chocolate-fudge-cupcakes.jpeg', 'red-velvet-cupcakes.jpeg', 'vegan-chocolate-cupcakes.jpeg'];
 const WIDTH = 1024;
 const HEIGHT = 768;
 const MAX_BYTES = 250 * 1024;
@@ -129,9 +131,9 @@ describe('SPH-CFG config and files', () => {
     assert.equal(new Set(contents).size, urls.length);
   });
 
-  test('SPH-CFG-E-04 public/images has no stray files: each is a cake picture, the background pattern or the logo mark', () => {
+  test('SPH-CFG-E-04 public/images has no stray files: each is a cake or cupcake picture, the background pattern or the logo mark', () => {
     const files = readdirSync(fileUrl('public/images')).sort();
-    const expected = [...STARTER_CAKES, ...SPECIAL_CAKES].map((c) => nameOf(c.imageUrl)).concat('pattern.svg', 'logo-mark.png').sort();
+    const expected = [...STARTER_CAKES, ...SPECIAL_CAKES, ...STARTER_CUPCAKES].map((c) => nameOf(c.imageUrl)).concat('pattern.svg', 'logo-mark.png').sort();
     assert.deepEqual(files, expected);
   });
 
@@ -392,6 +394,10 @@ describe('SPH-CRED docs/image-credits.md', () => {
   });
 
   test('SPH-CRED-P-02 every photo not supplied by the owner has a table row: cake name, a Wikimedia Commons or Flickr link, an author, CC0 or Public domain', () => {
+    // The owner photos (cupcakes included) are all named on the "Supplied by the owner" line instead of the table.
+    const ownerLine = credits.split(/\r?\n/).find((l) => l.startsWith('Supplied by the owner')) ?? '';
+    for (const f of OWNER_PHOTOS) assert.ok(ownerLine.includes(`\`${f}\``), `${f} is not on the owner line`);
+    for (const f of OWNER_PHOTOS) assert.equal(rowFor(f), undefined, `${f} is an owner photo but has a Commons/Flickr row`);
     const others = jpegs.filter((f) => !OWNER_PHOTOS.includes(f));
     assert.deepEqual(others.sort(), Object.values(PHOTOS).map(nameOf).sort());
     for (const f of others) {

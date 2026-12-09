@@ -4,7 +4,7 @@ Where the cake photos in `public/images/` come from. Keep this list up to date w
 
 ## The shop's own photos
 
-Supplied by the owner (originals in the project root): `classic-chocolate.jpeg`, `vanilla-berry.jpeg`, `red-velvet.jpeg`, `lemon-drizzle.jpeg`, `carrot-walnut.jpeg`, `salted-caramel.jpeg`, `christmas-plum-cake.jpeg`, `chocolate-yule-log.jpeg`.
+Supplied by the owner (originals in the project root): `classic-chocolate.jpeg`, `vanilla-berry.jpeg`, `red-velvet.jpeg`, `lemon-drizzle.jpeg`, `carrot-walnut.jpeg`, `salted-caramel.jpeg`, `christmas-plum-cake.jpeg`, `chocolate-yule-log.jpeg`, `vanilla-sprinkle-cupcakes.jpeg`, `chocolate-fudge-cupcakes.jpeg`, `red-velvet-cupcakes.jpeg`, `vegan-chocolate-cupcakes.jpeg` (the cupcake photos were added on 9 December 2026, cropped to 4:3 at 640×480; originals `vanilla spirnke cupcake.jpeg`, `Chocolate Fudge Cupcakes.jpeg`, `Red Velvet Cupcakes.jpeg`, `Vegan Chocolate Cupcakes.jpeg`). If any of these came from the web rather than the shop's own camera, check it may be used commercially and add its source here.
 
 ## Special-occasion photos from Wikimedia Commons and Flickr
 

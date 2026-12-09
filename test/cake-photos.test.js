@@ -5,7 +5,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { STARTER_CAKES, SPECIAL_CAKES } from '../src/config.js';
+import { STARTER_CAKES, SPECIAL_CAKES, STARTER_CUPCAKES } from '../src/config.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const css = read('public/styles.css');
@@ -206,21 +206,26 @@ describe('PH-IMG the starter photos', () => {
       shapes[f] = w > h ? 'landscape' : w < h ? 'portrait' : 'square';
     }
     // Six starter photos plus a photo for each of the nine specials (the owner's plum cake cropped to 4:3 and
-    // square yule log; since 2026-12-09 seven Wikimedia Commons photos cropped to 4:3, all landscape).
-    assert.equal(Object.keys(shapes).length, STARTER_CAKES.length + SPECIAL_CAKES.length);
+    // square yule log; since 2026-12-09 seven Wikimedia Commons photos cropped to 4:3, all landscape), and since
+    // 2026-12-09 the owner's four starter cupcake photos, cropped to 4:3 (landscape).
+    assert.equal(Object.keys(shapes).length, STARTER_CAKES.length + SPECIAL_CAKES.length + STARTER_CUPCAKES.length);
     assert.equal(shapes['red-velvet.jpeg'], 'portrait');
     assert.equal(shapes['christmas-plum-cake.jpeg'], 'landscape');
     assert.equal(shapes['chocolate-yule-log.jpeg'], 'square');
     const specialFiles = SPECIAL_CAKES.map((c) => c.imageUrl.replace('/images/', ''));
     for (const f of specialFiles.filter((x) => x !== 'chocolate-yule-log.jpeg')) assert.equal(shapes[f], 'landscape', f);
-    const starters = Object.entries(shapes).filter(([f]) => !specialFiles.includes(f));
+    const cupcakeFiles = STARTER_CUPCAKES.map((c) => c.imageUrl.replace('/images/', ''));
+    for (const f of cupcakeFiles) assert.equal(shapes[f], 'landscape', f);
+    const starterFiles = STARTER_CAKES.map((c) => c.imageUrl.replace('/images/', ''));
+    const starters = Object.entries(shapes).filter(([f]) => starterFiles.includes(f));
+    assert.equal(starters.length, STARTER_CAKES.length);
     assert.deepEqual(new Set(starters.map(([, s]) => s)), new Set(['portrait', 'square', 'landscape']));
   });
 
-  test('PH-E-04 every .jpeg in public/images is used by exactly one starter or special cake, and every cake photo exists', () => {
+  test('PH-E-04 every .jpeg in public/images is used by exactly one starter cake, special cake or starter cupcake, and every cake photo exists', () => {
     const files = readdirSync(new URL('../public/images/', import.meta.url)).filter((x) => x.endsWith('.jpeg')).sort();
     // Every cake picture is a JPEG photo (since 2026-12-09 also the seven specials that briefly had SVG drawings).
-    const urls = [...STARTER_CAKES, ...SPECIAL_CAKES].map((c) => c.imageUrl).filter(Boolean);
+    const urls = [...STARTER_CAKES, ...SPECIAL_CAKES, ...STARTER_CUPCAKES].map((c) => c.imageUrl).filter(Boolean);
     assert.deepEqual(urls.filter((u) => !u.endsWith('.jpeg')), []);
     const used = urls.map((u) => u.replace('/images/', '')).sort();
     assert.deepEqual(files, used);

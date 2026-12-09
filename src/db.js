@@ -163,10 +163,10 @@ function setUp(db) {
   const insertExtras = () => {
     const nameExists = db.prepare('SELECT 1 FROM cakes WHERE lower(trim(name)) = lower(?)');
     const insertCupcake = db.prepare(
-      "INSERT INTO cakes (name, description, flavour, base_price_cents, category, vegan) VALUES (?, ?, ?, ?, 'cupcake', ?)",
+      "INSERT INTO cakes (name, description, flavour, base_price_cents, category, vegan, image_url) VALUES (?, ?, ?, ?, 'cupcake', ?, ?)",
     );
     for (const c of STARTER_CUPCAKES) {
-      if (!nameExists.get(c.name)) insertCupcake.run(c.name, c.description, c.flavour, c.basePriceCents, c.vegan ? 1 : 0);
+      if (!nameExists.get(c.name)) insertCupcake.run(c.name, c.description, c.flavour, c.basePriceCents, c.vegan ? 1 : 0, c.imageUrl ?? null);
     }
     if (!nameExists.get(CUSTOM_CAKE.name)) {
       db.prepare("INSERT INTO cakes (name, description, flavour, base_price_cents, category) VALUES (?, ?, ?, ?, 'custom')")
@@ -226,4 +226,10 @@ function setUp(db) {
   // match missed it) gets that picture's replacement, so no card is left with a broken image.
   const swapRetired = db.prepare('UPDATE cakes SET image_url = ? WHERE image_url = ? AND occasion IS NOT NULL');
   for (const [oldUrl, newUrl] of Object.entries(RETIRED_PICTURE_REPLACEMENTS)) swapRetired.run(newUrl, oldUrl);
+
+  // Starter cupcakes made before they had photos get theirs (matched by name, only while still empty).
+  const fillCupcakePhoto = db.prepare(
+    "UPDATE cakes SET image_url = ? WHERE name = ? AND category = 'cupcake' AND image_url IS NULL",
+  );
+  for (const c of STARTER_CUPCAKES) if (c.imageUrl) fillCupcakePhoto.run(c.imageUrl, c.name);
 }

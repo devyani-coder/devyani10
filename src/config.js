@@ -198,12 +198,16 @@ export const ALL_SIZES = { ...SIZES, ...CUPCAKE_SIZES };
 // Seeded with the starter cakes (and added once to databases made before cupcakes existed).
 export const STARTER_CUPCAKES = [
   { name: 'Vanilla Sprinkle Cupcakes', flavour: 'Vanilla', basePriceCents: 45000, vegan: false,
+    imageUrl: '/images/vanilla-sprinkle-cupcakes.jpeg',
     description: 'Fluffy vanilla cupcakes with vanilla buttercream and rainbow sprinkles.' },
   { name: 'Chocolate Fudge Cupcakes', flavour: 'Chocolate', basePriceCents: 50000, vegan: false,
+    imageUrl: '/images/chocolate-fudge-cupcakes.jpeg',
     description: 'Rich chocolate cupcakes with a fudgy chocolate frosting.' },
   { name: 'Red Velvet Cupcakes', flavour: 'Red velvet', basePriceCents: 55000, vegan: false,
+    imageUrl: '/images/red-velvet-cupcakes.jpeg',
     description: 'Soft red velvet cupcakes topped with cream cheese frosting.' },
   { name: 'Vegan Chocolate Cupcakes', flavour: 'Chocolate', basePriceCents: 55000, vegan: true,
+    imageUrl: '/images/vegan-chocolate-cupcakes.jpeg',
     description: 'Plant-based chocolate cupcakes with dark chocolate and coconut-cream frosting. No eggs or dairy.' },
 ];
 

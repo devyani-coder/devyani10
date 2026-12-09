@@ -356,12 +356,12 @@ Each header shows the round cake badge `/images/logo-mark.png` (96×96 crop of t
 
 ## Cupcakes and "Design your own cake" (`/`, `/order.html`, `/admin/cakes`)
 
-Cupcakes are sold in boxes of 6 (price shown) or 12 (+₹400) and have no message. "Design your own cake" (from ₹700, 6") lets the customer choose recipe (regular, eggless +₹50, vegan +₹150), sponge, flour, filling and topping; a vegan cake can only have fillings and toppings marked 🌱. Automated checks: `test/design.test.js` and `test/design-pages.test.js` (DES-*, DORD-*, DAPI-*, DADM-*, DDB-*, DUI-*, DIDX-*, DCNF-*, DADMP-*).
+Cupcakes are sold in boxes of 6 (price shown) or 12 (+₹400) and have no message. "Design your own cake" (from ₹700, 6") lets the customer choose recipe (regular, eggless +₹50, vegan +₹150), sponge, flour, filling and topping; a vegan cake can only have fillings and toppings marked 🌱. Automated checks: `test/design.test.js` and `test/design-pages.test.js` (DES-*, DORD-*, DAPI-*, DADM-*, DDB-*, DUI-*, DIDX-*, DCNF-*, DADMP-*); cupcake photos: `test/cupcake-photos.test.js` (CPH-*).
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
-| DES-M-01 | Menu sections | Open `/` at 1280 px | "🎨 Design your own cake" banner with "From ₹700" and "Start designing"; the six cakes; a "Cupcakes" heading with four cupcake cards (🧁 placeholder, "Order cupcakes"); only "Vegan Chocolate Cupcakes" has "🌱 Vegan" | Pass (caller, 9 Dec 2026) |
-| DES-M-02 | Designer shows and hides | Click "Start designing"; then pick "Classic Chocolate" in the Cake list; then pick the design item again | The designer appears with five groups (Recipe, Sponge, Flour, Filling, Topping), first choice of each ticked; it disappears for Classic Chocolate and comes back | |
+| DES-M-01 | Menu sections | Open `/` at 1280 px | "🎨 Design your own cake" banner with "From ₹700" and "Customise your cake"; the six cakes; a "Cupcakes" heading with four cupcake cards (the owner's photo, "Order cupcakes"); only "Vegan Chocolate Cupcakes" has "🌱 Vegan" | Pass with 🧁 placeholders (caller, 9 Dec 2026); photos see DES-M-13 |
+| DES-M-02 | Designer shows and hides | Click "Customise your cake"; then pick "Classic Chocolate" in the Cake list; then pick the design item again | The designer appears with five groups (Recipe, Sponge, Flour, Filling, Topping), first choice of each ticked; it disappears for Classic Chocolate and comes back | |
 | DES-M-03 | Vegan rule | In the designer tick "Rainbow sprinkles" and "Cream cheese", then tick "Vegan (no eggs or dairy)" | Non-🌱 fillings and toppings turn grey and can't be clicked; Cream cheese becomes Strawberry compote, sprinkles become No topping; ticking Regular again enables all | Pass (caller, 9 Dec 2026) |
 | DES-M-04 | Live total matches the order | Vegan, Chocolate, Ragi, Strawberry compote, Fresh fruit, 8", pickup; place the order | Summary lists each choice; total ₹1,400 before and on the confirmation page; "Your design" row shows the five choices | Pass (caller, 9 Dec 2026) |
 | DES-M-05 | Cupcake boxes | Click "Order cupcakes" on Vegan Chocolate Cupcakes | The size row says "Box": "Box of 6" / "Box of 12 (+₹400)"; no "Message on the cake" field; total ₹550, then ₹950 for 12 | Pass (caller, 9 Dec 2026) |
@@ -372,6 +372,7 @@ Cupcakes are sold in boxes of 6 (price shown) or 12 (+₹400) and have no messag
 | DES-M-10 | Phone width | At 375 px and 320 px open `/` and `/order.html?cake=20` | Banner, cupcake cards and the designer's radio groups fit without sideways scrolling | Pass at phone width (caller, 9 Dec 2026) |
 | DES-M-11 | Keyboard and screen reader | Tab through the designer; use arrow keys in each group; Narrator on a disabled choice | Each group is one tab stop, arrows move within it, disabled vegan-conflict choices are skipped and announced as unavailable | |
 | DES-M-12 | Old database upgrade | Copy a database from before this change to a temp folder, set `DB_FILE` to it and start the server | Starts cleanly; old orders unchanged; cupcakes and "Design your own cake" appear once; restarting adds nothing | |
+| DES-M-13 | Cupcake photos framed well | Open `/` at 1280 px, then at 375 px and 320 px (phone); look at the four cupcake cards | Each card shows its own photo (Vanilla Sprinkle, Chocolate Fudge, Red Velvet, Vegan Chocolate; no 🧁), filling the 4:3 box (16:10 on phones) with the cupcakes centred and not cut off awkwardly, not blurry or stretched, same height as the cake photos in the row above | |
 
 ## General
 
@@ -379,4 +380,4 @@ Cupcakes are sold in boxes of 6 (price shown) or 12 (+₹400) and have no messag
 |---|---|---|---|---|
 | G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
 | G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
-| G-03 | Automated tests | Run `npm test` | All tests pass (2622 at the time of writing: 2619 pass, 3 todo for open bugs ACC-BUG-03, DBL-BUG-03 and DES-BUG-02) | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (2622 at the time of writing: 2620 pass, 2 todo for open bugs ACC-BUG-03 and DBL-BUG-03) | |

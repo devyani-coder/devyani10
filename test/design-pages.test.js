@@ -436,22 +436,28 @@ async function renderIndex(menu) {
 const menuOf = async (change) => (await fetch(`${(await startApp(change)).base}/api/menu`)).json();
 
 describe('DIDX menu page', () => {
-  test('DIDX-P-01 a "Design your own cake" banner: heading, "From ₹700" and "Start designing" to its order page', async () => {
+  test('DIDX-P-01 a "Design your own cake" banner: heading, "From ₹700" and "Customise your cake" to its order page', async () => {
     const page = await renderIndex(await menuOf());
     const banner = page.menu.insertedBefore.find(byClass('design-banner'));
     assert.equal(banner.find(byTag('H2')).textContent, '🎨 Design your own cake');
     assert.equal(banner.find(byClass('price')).textContent, 'From ₹700');
     const a = banner.find(byTag('A'));
-    assert.deepEqual([a.attrs.href, a.textContent], [`/order.html?cake=${CUSTOM_ID}`, 'Start designing']);
+    assert.deepEqual([a.attrs.href, a.textContent], [`/order.html?cake=${CUSTOM_ID}`, 'Customise your cake']);
   });
 
-  test('DIDX-P-02 the Cupcakes section is shown with h3 cards, 🧁 placeholders, "Order cupcakes" and a Vegan badge only on vegan ones', async () => {
+  test('DIDX-P-02 the Cupcakes section is shown with h3 cards, the owner photos (alt = name, no 🧁), "Order cupcakes" and a Vegan badge only on vegan ones', async () => {
     const page = await renderIndex(await menuOf());
     assert.equal(page['cupcakes-section'].hasClass('hidden'), false);
     const cards = page.cupcakes.children;
     assert.deepEqual(cards.map((c) => c.find(byTag('H3')).textContent), STARTER_CUPCAKES.map((c) => c.name));
     for (const [i, c] of cards.entries()) {
-      assert.equal(c.find(byClass('cake-photo')).textContent, '🧁');
+      // Since 2026-12-09 each starter cupcake has the owner's photo instead of the 🧁 placeholder.
+      const photo = c.find(byClass('cake-photo'));
+      assert.equal(photo.children.length, 1);
+      const img = photo.children[0];
+      assert.equal(img.tagName, 'IMG');
+      assert.deepEqual([img.attrs.src, img.attrs.alt, img.attrs.loading], [STARTER_CUPCAKES[i].imageUrl, STARTER_CUPCAKES[i].name, 'lazy']);
+      assert.equal(photo.textContent.includes('🧁'), false);
       const a = c.find(byTag('A'));
       assert.deepEqual([a.attrs.href, a.textContent], [`/order.html?cake=${FIRST_CUPCAKE + i}`, 'Order cupcakes']);
       assert.equal(c.find(byClass('vegan-badge'))?.textContent ?? null, STARTER_CUPCAKES[i].vegan ? '🌱 Vegan' : null);
@@ -475,14 +481,25 @@ describe('DIDX menu page', () => {
     assert.equal(page['cupcakes-section'].hasClass('hidden'), true);
   });
 
-  test('DIDX-E-05 a cake the owner marks vegan gets the badge; a cupcake name with HTML stays text', async () => {
+  test('DIDX-E-05 a cake the owner marks vegan gets the badge; a cupcake name with HTML stays text (only in alt, no extra element)', async () => {
     const page = await renderIndex(await menuOf((db) => {
       db.exec('UPDATE cakes SET vegan = 1 WHERE id = 1');
       db.prepare('UPDATE cakes SET name = ? WHERE id = ?').run('<img src=x onerror=alert(1)>', FIRST_CUPCAKE);
     }));
     assert.equal(page.menu.children[0].find(byClass('vegan-badge')).textContent, '🌱 Vegan');
     assert.equal(page.cupcakes.children[0].find(byTag('H3')).textContent, '<img src=x onerror=alert(1)>');
-    assert.equal(page.cupcakes.children[0].find(byTag('IMG')), null);
+    // The only image is the cupcake photo; the name is just its alt text, not parsed as HTML.
+    const imgs = page.cupcakes.children[0].descendants().filter(byTag('IMG'));
+    assert.equal(imgs.length, 1);
+    assert.deepEqual([imgs[0].attrs.src, imgs[0].attrs.alt], [STARTER_CUPCAKES[0].imageUrl, '<img src=x onerror=alert(1)>']);
+  });
+
+  test('DIDX-E-06 a cupcake without a photo (image_url NULL, e.g. one the owner added) still shows the 🧁 placeholder and no image', async () => {
+    const page = await renderIndex(await menuOf((db) => db.prepare('UPDATE cakes SET image_url = NULL WHERE id = ?').run(FIRST_CUPCAKE + 1)));
+    const [withPhoto, without] = page.cupcakes.children;
+    assert.equal(without.find(byClass('cake-photo')).textContent, '🧁');
+    assert.equal(without.find(byTag('IMG')), null);
+    assert.equal(withPhoto.find(byTag('IMG')).attrs.src, STARTER_CUPCAKES[0].imageUrl);
   });
 });
 

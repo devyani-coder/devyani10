@@ -120,9 +120,9 @@ describe('SPIC-DB seeding a new database', () => {
   test('SPIC-DB-P-01 a new in-memory database gives all nine specials their photo', () => {
     const db = openDb(':memory:');
     assert.deepEqual(specialPictures(db), expectedSpecials());
-    // Regular cakes keep their photos; the cupcakes and "Design your own cake" have none yet.
+    // Regular cakes and (since 2026-12-09) the starter cupcakes keep their photos; "Design your own cake" has none.
     assert.deepEqual(pictures(db).filter((r) => r.occasion === null).map((r) => [r.name, r.image_url]),
-      [...STARTER_CAKES.map((c) => [c.name, c.imageUrl]), ...STARTER_CUPCAKES.map((c) => [c.name, null]), ['Design your own cake', null]]);
+      [...STARTER_CAKES.map((c) => [c.name, c.imageUrl]), ...STARTER_CUPCAKES.map((c) => [c.name, c.imageUrl]), ['Design your own cake', null]]);
     db.close();
   });
 

@@ -267,8 +267,9 @@ describe('recipe routes', () => {
         ...STARTER_CAKES.map((c, i) => [i + 1, c.imageUrl, c.recipe]),
         // Special cakes are seeded without a recipe; only those with an imageUrl in config get a picture.
         ...SPECIAL_CAKES.map((c, i) => [STARTER_CAKES.length + i + 1, c.imageUrl ?? null, '']),
-        // Cupcakes and "Design your own cake" (2026-12-09): no photo or recipe yet.
-        ...[...STARTER_CUPCAKES, CUSTOM_CAKE].map((c, i) => [STARTER_CAKES.length + SPECIAL_CAKES.length + i + 1, null, '']),
+        // Cupcakes (owner photos since 2026-12-09, no recipe) and "Design your own cake" (no photo or recipe).
+        ...STARTER_CUPCAKES.map((c, i) => [STARTER_CAKES.length + SPECIAL_CAKES.length + i + 1, c.imageUrl, '']),
+        [STARTER_CAKES.length + SPECIAL_CAKES.length + STARTER_CUPCAKES.length + 1, null, ''],
       ],
     );
   });
@@ -614,7 +615,7 @@ describe('MIG an old database without the recipe column', () => {
     assert.deepEqual(
       rows(db).map((r) => [r.name, r.image_url, r.recipe]),
       [...STARTER_CAKES.map((c) => [c.name, c.imageUrl, c.recipe]), ...SPECIAL_CAKES.map((c) => [c.name, c.imageUrl ?? null, '']),
-        ...[...STARTER_CUPCAKES, CUSTOM_CAKE].map((c) => [c.name, null, ''])],
+        ...STARTER_CUPCAKES.map((c) => [c.name, c.imageUrl, '']), [CUSTOM_CAKE.name, null, '']],
     );
     db.close();
   });

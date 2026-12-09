@@ -137,3 +137,61 @@ Before any changes: `ℹ tests 2407 · pass 2304 · fail 101 · todo 2`.
 ## Update: DES-BUG-02 fixed
 
 `PUT /api/admin/cakes/:id` now keeps the saved `category` and `vegan` when an edit leaves them out (a missing category becomes the stored cupcake/cake; the design-your-own item and specials still keep theirs). DADM-E-10 is no longer a todo. Full suite: 2622 tests, 2620 pass, 0 fail, 2 todo (ACC-BUG-03, DBL-BUG-03).
+
+## Update: cupcake photos and banner button text
+
+**Change under test:** the owner's photos for the four starter cupcakes (`public/images/vanilla-sprinkle-cupcakes.jpeg`, `chocolate-fudge-cupcakes.jpeg`, `red-velvet-cupcakes.jpeg`, `vegan-chocolate-cupcakes.jpeg`, 640×480), `imageUrl` on each `STARTER_CUPCAKES` entry, the startup fill in `src/db.js` (a starter cupcake with `image_url` NULL gets its photo, matched by exact name and `category = 'cupcake'`), and the banner button "Customise your cake" (was "Start designing"). This replaces the note above that cupcakes have no photos yet.
+
+**Before updating tests:** `ℹ tests 2622 · pass 2610 · fail 10 · todo 2`. The 10 failures were all old expectations (cupcakes without photos, or `public/images` holding only cake/special photos): PH-E-01, PH-E-04, DB-P-01 seed order, DIDX-P-02, DIDX-E-05, REC-P-06, MIG-E-06, SPH-CFG-E-04, SPH-CRED-P-02, SPIC-DB-P-01. SPH-CRED-P-01 already passed (the cupcake files are named on the owner line). No real regression was found.
+
+**Existing tests updated (expectation only):**
+
+| Case | File | Change |
+|---|---|---|
+| PH-E-01 | `test/cake-photos.test.js` | 19 photos; the four cupcake photos are landscape; the portrait/square/landscape check now uses only the six starter-cake photos |
+| PH-E-04 | `test/cake-photos.test.js` | every `.jpeg` is used by a starter cake, special or starter cupcake |
+| DB-P-01 | `test/db.test.js` | cupcakes seeded with their `imageUrl`; also checks the four literal paths |
+| DIDX-P-02 | `test/design-pages.test.js` | each cupcake card has one `<img>` (src = photo, alt = name, lazy) and no 🧁 |
+| DIDX-E-05 | `test/design-pages.test.js` | a cupcake name with HTML is only the photo's alt text: exactly one `<img>`, the real photo |
+| REC-P-06, MIG-E-06 | `test/recipes-photos.test.js` | cupcakes have their photo, the design item none |
+| SPH-CFG-E-04 | `test/special-photos.test.js` | the cupcake photos are allowed files in `public/images` |
+| SPH-CRED-P-02 | `test/special-photos.test.js` | the cupcake photos count as owner photos; new checks that every owner photo is on the "Supplied by the owner" line and has no Commons/Flickr table row |
+| SPIC-DB-P-01 | `test/special-pictures.test.js` | starter cupcakes keep their photos |
+
+**New cases** (`test/cupcake-photos.test.js`, plus DIDX-E-06 in `test/design-pages.test.js`):
+
+| ID | Category | What it checks | Result |
+|---|---|---|---|
+| CPH-CFG-P-01 | Positive | the four `imageUrl`s are the expected lowercase, hyphenated paths; no two files have the same bytes | Pass |
+| CPH-FILE-P-02 (×4) | Positive | each file is a complete JPEG (start and end markers) of exactly 640×480 | Pass |
+| CPH-FILE-B-03 (×4) | Boundary | each file is over 10 KB and under 100 KB | Pass |
+| CPH-FILE-N-04 (×4) | Negative | no APP1 (EXIF/XMP) segment and no `Exif` header in the file | Pass |
+| CPH-FILE-E-05 | Edge | every file in `public/images` has a lowercase, hyphenated name (the owner originals with spaces/capitals were not copied in) | Pass |
+| CPH-HTTP-P-01 (×4) | Positive | each photo is served 200 `image/jpeg`, byte for byte, with `X-Frame-Options: DENY` and `frame-ancestors 'none'` | Pass |
+| CPH-HTTP-P-02 | Positive | `GET /api/menu` gives each cupcake its photo URL | Pass |
+| CPH-HTTP-N-03 | Negative | the original names (`Red Velvet Cupcakes.jpeg`, `vanilla spirnke cupcake.jpeg`) under `/images` are 404 with the frame header | Pass |
+| CPH-DB-P-01 | Positive | an existing database with NULL cupcake pictures gets the four photos on the next start; other cakes unchanged; no cupcake added twice | Pass |
+| CPH-DB-E-02 | Edge | an owner-set cupcake picture survives four restarts | Pass |
+| CPH-DB-E-03 | Edge | a row with a starter cupcake name but category `cake`, and the design item, keep NULL | Pass |
+| CPH-DB-E-04 | Edge | renamed cupcakes (new name, or only a change of case) keep NULL, and the starter is not re-added | Pass |
+| CPH-DB-B-05 | Boundary | an empty-string picture is not NULL, so it is left alone (the menu shows 🧁) | Pass |
+| CPH-BAN-P-01 | Positive | the menu banner button text is "Customise your cake"; "Start designing" appears nowhere in `public/`, `views/`, `src/` | Pass |
+| DIDX-E-06 | Edge | a cupcake with NULL `image_url` still shows the 🧁 placeholder and no `<img>` | Pass |
+
+Mutation check (temporary, reverted; `src/db.js` compared byte for byte afterwards): with the fill loop disabled, CPH-DB-P-01 and CPH-DB-E-02 fail; with `AND image_url IS NULL` removed, CPH-DB-E-02 and CPH-DB-B-05 fail.
+
+**Manual:** DES-M-13 added to `TEST_CASES.md` (cupcake photos framed well at 1280, 375 and 320 px). Not run (no browser in this run). DES-M-01's expected result now says the cupcakes show photos; its earlier Pass was with 🧁 placeholders.
+
+**Full suite after the update** (`node --test --test-timeout=60000`):
+```
+ℹ tests 2649
+ℹ suites 235
+ℹ pass 2647
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 2
+```
+(todo: ACC-BUG-03 and DBL-BUG-03, both open before this change.)
+
+**Bugs:** none found in this change. Notes: the fill matches by exact name (case-sensitive), so a cupcake whose name the owner changed only in case keeps the 🧁 (CPH-DB-E-04), which matches "never touch renamed cupcakes". A cupcake picture stored as `''` is not filled (CPH-DB-B-05); nothing in the app writes `''` there today.

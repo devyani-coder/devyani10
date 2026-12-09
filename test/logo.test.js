@@ -165,7 +165,7 @@ describe('LOGO-CSS styles', () => {
     assert.equal(cssValue('.logo-mark', 'height'), '40px');
     assert.equal(cssValue('.logo-mark', 'border-radius'), '50%');
     assert.equal(cssValue('.logo-mark', 'flex'), 'none');
-    const phone = css.match(/@media \(max-width: 480px\) \{ (\.logo-mark[^\n]*)\}\n/);
+    const phone = css.match(/@media \(max-width: 480px\) \{ (\.logo-mark[^\r\n]*)\}\r?\n/); // \r?: also passes on a Windows (CRLF) checkout
     assert.ok(phone, 'phone rule for .logo-mark');
     assert.equal(cssValue('.logo-mark', 'width', phone[1]), '34px');
     assert.equal(cssValue('.logo-mark', 'height', phone[1]), '34px');

@@ -47,7 +47,7 @@ describe('DB-P-01 a new in-memory database', () => {
         })),
         ...STARTER_CUPCAKES.map((c, i) => ({
           id: extrasFrom + i + 1, name: c.name, description: c.description, flavour: c.flavour,
-          base_price_cents: c.basePriceCents, available: 1, image_url: null, recipe: '', occasion: null,
+          base_price_cents: c.basePriceCents, available: 1, image_url: c.imageUrl, recipe: '', occasion: null,
         })),
         {
           id: extrasFrom + STARTER_CUPCAKES.length + 1, name: CUSTOM_CAKE.name, description: CUSTOM_CAKE.description,
@@ -58,6 +58,11 @@ describe('DB-P-01 a new in-memory database', () => {
     assert.deepEqual(
       rows.slice(0, STARTER_CAKES.length).map((r) => r.base_price_cents / 100),
       [850, 800, 950, 750, 900, 990],
+    );
+    // The owner's cupcake photos (2026-12-09), one per starter cupcake.
+    assert.deepEqual(
+      rows.slice(extrasFrom, extrasFrom + STARTER_CUPCAKES.length).map((r) => r.image_url),
+      ['/images/vanilla-sprinkle-cupcakes.jpeg', '/images/chocolate-fudge-cupcakes.jpeg', '/images/red-velvet-cupcakes.jpeg', '/images/vegan-chocolate-cupcakes.jpeg'],
     );
     db.close();
   });
