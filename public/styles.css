@@ -264,20 +264,20 @@ html { scroll-padding-top: 90px; }
 .contact-text a, .contact-text span:last-child { font-weight: 600; overflow-wrap: anywhere; }
 
 /* Site footer on every customer page (public/js/footer.js fills in contact details) */
-.site-footer { background: #3b2a24; color: #f3e6df; margin-top: 48px; font-size: 0.92rem; }
+.site-footer { background: transparent; color: var(--text); margin-top: 48px; font-size: 0.92rem; border-top: 1px solid var(--border); } /* no colour of its own: the page background shows through */
 .footer-inner {
   max-width: 1000px; margin: 0 auto; padding: 36px 16px 28px;
   display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 28px 24px;
 }
-.footer-heading { font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; margin: 0 0 12px; }
+.footer-heading { font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); margin: 0 0 12px; }
 .footer-list, .footer-badges { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 8px; }
-.site-footer a { color: #f3e6df; text-decoration: none; }
-.site-footer a:hover, .site-footer a:focus-visible { color: #fff; text-decoration: underline; }
-.footer-label { color: #c9b3aa; }
+.site-footer a { color: var(--text); text-decoration: none; }
+.site-footer a:hover, .site-footer a:focus-visible { color: var(--accent-dark); text-decoration: underline; }
+.footer-label { color: var(--muted); }
 .footer-item a, .footer-item span { overflow-wrap: anywhere; }
-.footer-soon { color: #c9b3aa; }
-.footer-badges li { background: rgba(255, 255, 255, 0.08); border-radius: 999px; padding: 5px 12px; justify-self: start; }
-.footer-copy { margin: 0; color: #c9b3aa; }
+.footer-soon { color: var(--muted); }
+.footer-badges li { background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; justify-self: start; }
+.footer-copy { margin: 0; color: var(--muted); }
 @media (max-width: 480px) {
   .footer-inner { grid-template-columns: 1fr 1fr; padding-top: 28px; }
   .footer-col:first-child, .footer-col:nth-child(4), .footer-col:last-child { grid-column: 1 / -1; }

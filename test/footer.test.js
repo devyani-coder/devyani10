@@ -696,9 +696,12 @@ describe('FTR-CSS footer styles', () => {
     assert.deepEqual(rule('.lead-note'), { 'text-align': 'center', color: 'var(--muted)', 'font-size': '0.85rem', padding: '24px 16px', margin: '0' });
   });
 
-  test('FTR-CSS-P-02 footer text and link colours have at least 4.5:1 contrast on the dark background (WCAG AA)', () => {
-    const bg = rule('.site-footer').background;
-    assert.match(bg, /^#[0-9a-f]{6}$/i);
+  // Since 9 Dec 2026 the footer has no colour of its own (owner's request): it sits on the page background,
+  // so its text uses the site's own text colours, whose contrast over the patterned background is checked
+  // in test/background.test.js (BG-CON-*).
+  test('FTR-CSS-P-02 the footer is transparent and its text uses only the site text colours (contrast checked with the background)', () => {
+    assert.equal(rule('.site-footer').background, 'transparent');
+    assert.match(rule('.site-footer')['border-top'], /^1px solid var\(--border\)$/);
     const colours = {
       text: rule('.site-footer').color,
       links: rule('.site-footer a').color,
@@ -708,9 +711,10 @@ describe('FTR-CSS footer styles', () => {
       heading: rule('.footer-heading').color,
     };
     for (const [name, c] of Object.entries(colours)) {
-      const full = c === '#fff' ? '#ffffff' : c;
-      assert.ok(contrast(full, bg) >= 4.5, `${name} ${c} on ${bg}: ${contrast(full, bg).toFixed(2)}`);
+      assert.ok(['var(--text)', 'var(--muted)'].includes(c), `${name} is ${c}; use var(--text) or var(--muted)`);
     }
+    // The hover colour is the darker rose, which background.test.js also checks over the pattern.
+    assert.equal(rule('.site-footer a:hover, .site-footer a:focus-visible').color, 'var(--accent-dark)');
   });
 
   test('FTR-CSS-P-03 desktop: auto-fitting grid columns inside a 1000px-wide area like the header', () => {
