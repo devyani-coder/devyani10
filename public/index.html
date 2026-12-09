@@ -107,7 +107,7 @@
       if (next) {
         grid.before(el('div', { class: 'specials-banner' },
           el('span', {}, el('strong', { text: `${next.emoji} ${next.name} specials are here` }), ' – new cakes for the season.'),
-          el('a', { class: 'button small', href: `/specials.html#${next.key}`, text: 'See special occasions' }),
+          el('a', { class: 'button banner-button', href: `/specials.html#${next.key}`, text: 'See special occasions' }),
         ));
       }
 
@@ -119,7 +119,7 @@
             el('h2', { text: '🎨 Design your own cake' }),
             el('p', { text: 'Choose the sponge, flour (ragi, oat, almond and more), filling and topping. Make it eggless or 🌱 vegan.' }),
             el('div', { class: 'price', text: `From ${money(c.base_price_cents)}` })),
-          el('a', { class: 'button', href: `/order.html?cake=${c.id}`, text: 'Customise your cake' }),
+          el('a', { class: 'button banner-button', href: `/order.html?cake=${c.id}`, text: 'Customise your cake' }),
         ));
       }
 

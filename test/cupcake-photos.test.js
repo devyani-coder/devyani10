@@ -201,7 +201,10 @@ describe('CPH-DB startup fill on an existing database', () => {
 describe('CPH-BAN design banner button', () => {
   test('CPH-BAN-P-01 the menu banner button says "Customise your cake" and the old "Start designing" is gone everywhere', () => {
     const menu = readFileSync(fileUrl('public/index.html'), 'utf8');
-    assert.match(menu, /el\('a', \{ class: 'button', href: `\/order\.html\?cake=\$\{c\.id\}`, text: 'Customise your cake' \}\)/);
+    assert.match(menu, /el\('a', \{ class: 'button banner-button', href: `\/order\.html\?cake=\$\{c\.id\}`, text: 'Customise your cake' \}\)/);
+    // Both menu banner buttons share one class, so they are the same size (owner's request, 9 Dec 2026).
+    assert.match(menu, /el\('a', \{ class: 'button banner-button', href: `\/specials\.html#\$\{next\.key\}`, text: 'See special occasions' \}\)/);
+    assert.match(readFileSync(fileUrl('public/styles.css'), 'utf8'), /\.banner-button \{ min-width: \d+px; flex: none; \}/);
     const hits = [];
     const walk = (dir) => {
       for (const e of readdirSync(fileUrl(dir), { withFileTypes: true })) {
