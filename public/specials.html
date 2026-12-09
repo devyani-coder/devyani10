@@ -87,7 +87,7 @@
 
   <script type="module" src="/js/account.js"></script>
   <script type="module">
-    import { getJson, moneyFormatter, formatDate, el } from '/js/common.js';
+    import { getJson, moneyFormatter, formatDate, el, allergenLine } from '/js/common.js';
 
     const status = document.getElementById('status');
     try {
@@ -99,6 +99,7 @@
         return new Date(y, m - 1, day).toLocaleDateString(menu.locale, { day: 'numeric', month: 'long' });
       };
       document.getElementById('footer').textContent = `Orders need at least ${menu.minLeadDays} days' notice.`;
+      document.getElementById('footer').after(el('p', { class: 'lead-note allergen-note', text: menu.allergenNote }));
       // Earliest date that can be ordered at all; a window that started earlier is shown from here (like the order form).
       const [ty, tm, td] = menu.today.split('-').map(Number);
       const earliest = new Date(Date.UTC(ty, tm - 1, td + menu.minLeadDays)).toISOString().slice(0, 10);
@@ -128,6 +129,7 @@
               el('span', { class: 'tag', text: occ.orderable ? 'New launch' : 'Coming soon' }),
               el('h3', { text: cake.name }),
               el('p', { text: cake.description }),
+              allergenLine(cake.allergens, menu.allergens),
               el('div', { class: 'price', text: `From ${money(cake.base_price_cents)}` }),
               action,
             ),

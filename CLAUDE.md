@@ -55,6 +55,18 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - **Cupcakes:** cakes with `category = 'cupcake'`, shown in a "Cupcakes" section under the cakes, seeded from `STARTER_CUPCAKES` (4, one vegan) with the owner's photos (`public/images/*-cupcakes.jpeg`, 640×480, set by `imageUrl`; older databases get them on startup while a cupcake's `image_url` is empty). They are ordered by the box (`CUPCAKE_SIZES`: box of 6 = the price, box of 12 +₹400) and have no message. The owner can add more with Type "Cupcakes" on `/admin/cakes`.
 - Older databases get `cakes.category`, `cakes.vegan` and `orders.design` once on startup, plus the cupcakes and the design-your-own item if they already have cakes.
 - Prices and choices are starting values set by Claude, not the shop's confirmed prices; change them in `src/config.js`.
+- **Live cake preview:** above the design choices a drawn cake (`<svg id="cake-preview">`, `drawCakePreview` in `public/js/cake-preview.js`, SVG built with DOM methods, no images) updates on every change: sponge colour per layer, filling between the layers and as the frosting, speckles for whole wheat/ragi/oat/almond flour, the topping (fruit, chocolate shavings, sprinkles, almonds), width by size, the message on a topper (cut to 21 characters + "…") and a "🌱 Vegan"/"Eggless" label. Colours live in that file and are presentation only; choices and prices still come from `DESIGN_OPTIONS`.
+
+### 1c. Allergens
+- Four allergens in `ALLERGENS` (`src/config.js`): gluten (wheat), milk, egg, nuts, each with a label and icon; `ALLERGEN_NOTE` says the kitchen handles all four, so traces are possible.
+- Every cake row has `cakes.allergens`: comma-separated keys (`''` = none of the four; NULL = not checked yet). Starter cakes, specials and cupcakes get theirs from `allergens` in `src/config.js` by name while still NULL (on startup; older databases get the column once); a value that is set, even `''`, is never changed there. These are **starting values set by Claude from the recipes; the owner must check them against the real recipes**.
+- Menu and specials cards show "Contains: 🌾 Gluten (wheat) · 🥛 Milk · …" (`allergenLine` in `public/js/common.js`), "No gluten (wheat), milk, egg or nuts in the recipe." for none, or "Allergens: please ask us before ordering." when not checked yet; the kitchen note is under the "Orders need …" line. The designer shows the allergens of the chosen recipe, flour, filling and topping together, live, with the note (each `DESIGN_OPTIONS` choice has `allergens`).
+- `/admin/cakes` has a tick box per allergen plus "Not checked yet" (ticked for a new cake; the two clear each other). API: `allergens` is a list of keys or `null`; left out on a PUT keeps the saved value; unknown keys → `errors.allergens` (`validateCake`).
+
+### 1d. WhatsApp "Chat to order"
+- Shown only when `SHOP_INFO.contact.whatsapp` is a valid number (the same `contactRows` check as the Contact page); it currently ships empty, so on the live site nothing shows yet.
+- Every customer page gets a floating "💬 Chat to order" button (added by `public/js/footer.js`; icon only under 480px; deep green `#0f6e56`, white text 6.2:1). It opens `https://wa.me/<number>?text=…` in a new tab.
+- `public/js/whatsapp.js` holds the link and message for the page: the order form also shows "Send these choices on WhatsApp" in the summary, and both buttons carry the cake, size/box, design choices, message, date, pickup/delivery and website total, never the name, email, phone, address or notes. Confirmation and track pages ask about the order reference.
 
 ### 1a. Special occasions (`/specials.html`)
 - Reached from the "Special occasions" link in the header menu.
@@ -143,7 +155,7 @@ All limits and prices below come from `src/config.js`; change them there, not in
 
 ## Project structure
 - `server.js`: entry point; opens the DB and starts Express
-- `src/config.js`: shop settings: currency, sizes and prices, delivery fee, lead time, order statuses, starter cakes, login limits, occasions and special cakes, About/Contact details (`SHOP_INFO`)
+- `src/config.js`: shop settings: currency, sizes and prices, delivery fee, lead time, order statuses, starter cakes, login limits, occasions and special cakes, About/Contact details (`SHOP_INFO`), cupcakes, design choices (`DESIGN_OPTIONS`) and allergens (`ALLERGENS`, `ALLERGEN_NOTE`)
 - `src/db.js`: schema and seeding (`openDb(file)`, use `':memory:'` in tests); opens SQLite with a 5 s busy timeout because startup writes (two dev servers on one file would otherwise crash with "database is locked")
 - `src/orders.js`: order validation and pricing (pure functions)
 - `src/cakes.js`: cake validation for the owner's cakes page (pure function) and its limits
@@ -152,7 +164,7 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - `src/reviews.js`: review validation and its limits/statuses
 - `src/design.js`: "Design your own cake" choices: validation, vegan rule, price extras and the saved summary
 - `src/app.js`: `createApp({ db, adminPassword, now })`, all routes
-- `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`, `track.html` (order status lookup), `specials.html` (special occasions), `about.html` and `contact.html` (About us, Contact us), `reviews.html`, `faq.html`, `privacy.html`, `terms.html`, `refunds.html`, `login.html` + `js/login.js` (customer login and sign-up), `js/account.js` (header Log in button), `js/nav.js` (header hamburger menu), `js/footer.js` (site footer details); `images/` holds the cake photos
+- `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`, `track.html` (order status lookup), `specials.html` (special occasions), `about.html` and `contact.html` (About us, Contact us), `reviews.html`, `faq.html`, `privacy.html`, `terms.html`, `refunds.html`, `login.html` + `js/login.js` (customer login and sign-up), `js/account.js` (header Log in button), `js/nav.js` (header hamburger menu), `js/footer.js` (site footer details and the floating WhatsApp button), `js/whatsapp.js` (WhatsApp chat link and message), `js/cake-preview.js` (live drawing of a designed cake), `js/common.js` (shared helpers incl. `allergenLine`); `images/` holds the cake photos
 - `views/admin.html`: owner's orders page, served only at `/admin` behind HTTP Basic auth
 - `views/admin-cakes.html`: owner's cakes page, served only at `/admin/cakes` behind the same login
 - `views/admin-customers.html`: owner's customers page, served only at `/admin/customers` behind the same login

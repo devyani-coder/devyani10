@@ -1,4 +1,5 @@
 import { getJson, el } from '/js/common.js';
+import { addWhatsappLink, setWhatsappChat } from '/js/whatsapp.js';
 
 // Site footer on every customer page. The headings, links and badges are in each page's HTML;
 // this fills in the contact details and social links from SHOP_INFO (GET /api/shop) and the year.
@@ -19,7 +20,15 @@ function item(row) {
 
 const reviewsLine = document.getElementById('footer-reviews');
 
-if (contactList || socialList || reviewsLine) {
+// Floating "Chat to order" WhatsApp button on every customer page (hidden until the shop has a number).
+const footer = document.querySelector('.site-footer');
+if (footer) {
+  footer.after(addWhatsappLink(el('a', { class: 'whatsapp-float hidden', 'aria-label': 'Chat to order on WhatsApp (opens WhatsApp)' },
+    el('span', { class: 'whatsapp-icon', 'aria-hidden': 'true', text: '💬' }),
+    el('span', { class: 'whatsapp-text', text: 'Chat to order' }))));
+}
+
+if (contactList || socialList || reviewsLine || footer) {
   try {
     const { contact, reviews } = await getJson('/api/shop');
     // Approved reviews only. With none yet, the plain "Read customer reviews" link stays.
@@ -32,6 +41,7 @@ if (contactList || socialList || reviewsLine) {
     }
     const pick = (keys) => keys.flatMap((k) => contact.filter((c) => c.key === k));
     contactList?.replaceChildren(...pick(['hours', 'address', 'phone', 'email']).map(item));
+    setWhatsappChat(contact.find((c) => c.key === 'whatsapp')?.href);
     const socials = pick(['instagram', 'whatsapp']);
     socialList?.replaceChildren(...(socials.length
       ? socials.map(item)

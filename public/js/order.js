@@ -1,5 +1,7 @@
-import { getJson, moneyFormatter, el } from '/js/common.js';
+import { getJson, moneyFormatter, el, allergenLine } from '/js/common.js';
 import { account } from '/js/account.js';
+import { drawCakePreview } from '/js/cake-preview.js';
+import { addWhatsappLink, setWhatsappMessage } from '/js/whatsapp.js';
 
 const form = document.getElementById('order-form');
 const formError = document.getElementById('form-error');
@@ -165,8 +167,42 @@ function currentValues() {
   return values;
 }
 
+// Live picture of a designed cake (sponge, flour, filling, topping, size, message, vegan/eggless).
+const previewSvg = document.getElementById('cake-preview');
+function updatePreview(v) {
+  if (!previewSvg || !isCustom(cakesById.get(v.cakeId))) return;
+  const picked = designChoices();
+  const keys = Object.fromEntries(Object.entries(picked).map(([g, c]) => [g, c?.key]));
+  const labels = Object.entries(picked).filter(([, c]) => c)
+    .map(([g, c]) => `${designOptions[g].label}: ${c.label}`).join(', ');
+  drawCakePreview(previewSvg, { ...keys, size: v.size, message: v.message ?? '', labels });
+  // Allergens of the chosen recipe, flour, filling and topping together (sponges add none of their own).
+  const keysIn = new Set(Object.values(picked).flatMap((c) => c?.allergens ?? []));
+  document.getElementById('design-allergens').replaceChildren(
+    allergenLine([...keysIn], menu.allergens ?? []),
+    el('p', { class: 'hint', text: menu.allergenNote ?? '' }));
+}
+
+// "Send these choices on WhatsApp" (and the floating chat button): a message with what is picked so far.
+// Only the order choices, never the name, email, phone or address typed below.
+addWhatsappLink(document.getElementById('whatsapp-order'));
+function updateWhatsappMessage(v, cake, size, total) {
+  if (!cake) return setWhatsappMessage('');
+  const lines = ["Hi Cake Shop! I'd like to order:", `• ${cake.name}`];
+  if (size) lines.push(`• ${isCupcake(cake) ? 'Box' : 'Size'}: ${size.label}`);
+  if (isCustom(cake)) {
+    for (const [group, c] of Object.entries(designChoices())) if (c) lines.push(`• ${designOptions[group].label}: ${c.label}`);
+  }
+  if (v.message?.trim() && !isCupcake(cake)) lines.push(`• Message on the cake: "${v.message.trim()}"`);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v.neededOn ?? '')) lines.push(`• Date needed: ${shortDate(v.neededOn)}`);
+  lines.push(`• ${v.fulfilment === 'delivery' ? 'Delivery' : 'Pickup from the shop'}`);
+  lines.push(`Total shown on the website: ${money(total)}`);
+  setWhatsappMessage(lines.join('\n'));
+}
+
 function updateSummary() {
   const v = currentValues();
+  updatePreview(v);
   const cake = cakesById.get(v.cakeId);
   const size = sizesOf(cake)[v.size];
   const delivery = v.fulfilment === 'delivery';
@@ -190,6 +226,7 @@ function updateSummary() {
 
   const total = (cake?.base_price_cents ?? 0) + (size?.extraCents ?? 0) + designExtra + (delivery ? menu.deliveryFeeCents : 0);
   document.getElementById('total').textContent = cake ? money(total) : '–';
+  updateWhatsappMessage(v, cake, size, total);
 }
 
 function clearErrors() {

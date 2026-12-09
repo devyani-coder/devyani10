@@ -35,8 +35,9 @@ import {
   LOCALE,
   STARTER_CUPCAKES,
   CUSTOM_CAKE,
+  ALLERGENS,
 } from '../src/config.js';
-import { moneyFormatter, formatDate, el } from '../public/js/common.js';
+import { moneyFormatter, formatDate, el, allergenLine } from '../public/js/common.js';
 
 const PASSWORD = 'test-secret';
 const ADMIN_AUTH = { authorization: `Basic ${Buffer.from(`owner:${PASSWORD}`).toString('base64')}` };
@@ -379,7 +380,7 @@ describe('SPC-API /api/menu: main menu vs specials', () => {
       SPECIAL_CAKES.map((c) => [idOf(c.name), c.name, c.occasion, c.basePriceCents]),
     );
     assert.deepEqual(Object.keys(menu.specials[0]).sort(),
-      ['base_price_cents', 'description', 'flavour', 'id', 'image_url', 'name', 'occasion', 'recipe', 'vegan']);
+      ['allergens', 'base_price_cents', 'description', 'flavour', 'id', 'image_url', 'name', 'occasion', 'recipe', 'vegan']); // allergens added 2026-12-09
     assert.equal(menu.specialWindowDays, SPECIAL_WINDOW_DAYS);
   });
 
@@ -722,6 +723,7 @@ class FakeNode {
   append(...nodes) { for (const n of nodes) this.children.push(typeof n === 'string' ? { textContent: n } : n); }
   replaceChildren(...nodes) { this.children = []; this.ownText = ''; this.append(...nodes); }
   before(...nodes) { this.insertedBefore.push(...nodes); }
+  after(...nodes) { (this.insertedAfter ??= []).push(...nodes); } // the kitchen allergen note goes after #footer
   remove() { this.removed = true; }
   addEventListener(type, fn) { this.listeners[type] = fn; }
   set textContent(v) { this.ownText = String(v); this.children = []; }
@@ -755,8 +757,8 @@ async function runInlineScript(file, importLine, ids, getJsonImpl) {
   globalThis.document = { createElement: (t) => new FakeNode(t), getElementById: (id) => ids[id] ?? null };
   try {
     const AsyncFunction = (async () => {}).constructor;
-    const run = new AsyncFunction('getJson', 'moneyFormatter', 'formatDate', 'el', script.replace(importLine, ''));
-    await run(getJsonImpl, moneyFormatter, formatDate, el);
+    const run = new AsyncFunction('getJson', 'moneyFormatter', 'formatDate', 'el', 'allergenLine', script.replace(importLine, ''));
+    await run(getJsonImpl, moneyFormatter, formatDate, el, allergenLine);
   } finally {
     if (prev === undefined) delete globalThis.document;
     else globalThis.document = prev;
@@ -769,7 +771,7 @@ async function menuAt(now, change) {
 }
 
 // ================================================================ public/specials.html
-const SPECIALS_IMPORT = "import { getJson, moneyFormatter, formatDate, el } from '/js/common.js';";
+const SPECIALS_IMPORT = "import { getJson, moneyFormatter, formatDate, el, allergenLine } from '/js/common.js';";
 async function renderSpecials(menu) {
   const ids = { status: new FakeNode('p'), occasions: new FakeNode('div'), footer: new FakeNode('p') };
   await runInlineScript('public/specials.html', SPECIALS_IMPORT, ids, async (url) => {
@@ -913,7 +915,7 @@ describe('SPC-HDR "Special occasions" link in every customer page header', () =>
 });
 
 // ================================================================ public/index.html banner
-const INDEX_IMPORT = "import { getJson, moneyFormatter, el } from '/js/common.js';";
+const INDEX_IMPORT = "import { getJson, moneyFormatter, el, allergenLine } from '/js/common.js';";
 async function renderIndex(menu) {
   const ids = {
     status: new FakeNode('p'), menu: new FakeNode('div'), footer: new FakeNode('p'),
@@ -1118,7 +1120,11 @@ describe('SPC-ADM owner\'s cakes page badge', () => {
     const start = html.indexOf('    function render() {');
     const end = html.indexOf('\n    }\n', start) + 6;
     assert.ok(start > 0 && end > start, 'render() not found');
-    return html.slice(start, end);
+    // render() calls allergenSummary() (added 2026-12-09); the real one is taken from the page too.
+    const aStart = html.indexOf('    function allergenSummary(c) {');
+    const aEnd = html.indexOf('\n    }\n', aStart) + 6;
+    assert.ok(aStart > 0 && aEnd > aStart, 'allergenSummary() not found');
+    return html.slice(aStart, aEnd) + html.slice(start, end);
   })();
   async function renderRows() {
     const srv = await server();
@@ -1128,9 +1134,9 @@ describe('SPC-ADM owner\'s cakes page badge', () => {
     const prev = globalThis.document;
     globalThis.document = { createElement: (t) => new FakeNode(t) };
     try {
-      const render = new Function('rowsEl', 'cakes', 'occasionByKey', 'el', 'money', 'editingId', 'setAvailable', 'startEdit',
+      const render = new Function('rowsEl', 'cakes', 'occasionByKey', 'el', 'money', 'editingId', 'setAvailable', 'startEdit', 'allergenList',
         `${src}; return render;`)(rowsEl, data.cakes, new Map(data.occasions.map((o) => [o.key, o])), el,
-        moneyFormatter(CURRENCY, LOCALE), null, () => {}, () => {});
+        moneyFormatter(CURRENCY, LOCALE), null, () => {}, () => {}, ALLERGENS);
       render();
     } finally {
       if (prev === undefined) delete globalThis.document;

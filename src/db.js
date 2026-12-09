@@ -33,7 +33,8 @@ const SCHEMA = `
     available        INTEGER NOT NULL DEFAULT 1,
     occasion         TEXT,   -- key from OCCASIONS in config.js for special cakes; NULL for the main menu
     category         TEXT    NOT NULL DEFAULT 'cake' CHECK (category IN ('cake', 'cupcake', 'custom')),
-    vegan            INTEGER NOT NULL DEFAULT 0   -- 1 = shown with a "Vegan" badge
+    vegan            INTEGER NOT NULL DEFAULT 0,  -- 1 = shown with a "Vegan" badge
+    allergens        TEXT    -- comma-separated keys from ALLERGENS in config.js ('' = none of them); NULL = not set yet
   );
 
   CREATE TABLE IF NOT EXISTS orders (
@@ -226,6 +227,27 @@ function setUp(db) {
   // match missed it) gets that picture's replacement, so no card is left with a broken image.
   const swapRetired = db.prepare('UPDATE cakes SET image_url = ? WHERE image_url = ? AND occasion IS NOT NULL');
   for (const [oldUrl, newUrl] of Object.entries(RETIRED_PICTURE_REPLACEMENTS)) swapRetired.run(newUrl, oldUrl);
+
+  // Databases made before allergens existed get the column (once; read again under the lock in case
+  // another server on the same file adds it meanwhile).
+  if (!db.prepare('PRAGMA table_info(cakes)').all().some((c) => c.name === 'allergens')) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (!db.prepare('PRAGMA table_info(cakes)').all().some((c) => c.name === 'allergens')) {
+        db.exec('ALTER TABLE cakes ADD COLUMN allergens TEXT');
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+  // Starter, special and cupcake items whose allergens aren't set yet get theirs from config.js, by name.
+  // Once set (also when the owner saves them on /admin/cakes, even as "none"), they are never changed here.
+  const fillAllergens = db.prepare('UPDATE cakes SET allergens = ? WHERE name = ? AND allergens IS NULL');
+  for (const c of [...STARTER_CAKES, ...SPECIAL_CAKES, ...STARTER_CUPCAKES]) {
+    if (c.allergens) fillAllergens.run(c.allergens.join(','), c.name);
+  }
 
   // Starter cupcakes made before they had photos get theirs (matched by name, only while still empty).
   const fillCupcakePhoto = db.prepare(

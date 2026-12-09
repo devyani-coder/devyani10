@@ -19,6 +19,8 @@ import {
   CUPCAKE_SIZES,
   ALL_SIZES,
   DESIGN_OPTIONS,
+  ALLERGENS,
+  ALLERGEN_NOTE,
 } from './config.js';
 import { upcomingOccasions } from './occasions.js';
 import { validateOrder, localDate } from './orders.js';
@@ -72,21 +74,24 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
   });
   app.use(express.json({ limit: '10kb' }));
 
+  // Allergens are stored as 'gluten,milk' ('' = none of them, NULL = not set yet) and sent as a list (or null).
+  const withAllergens = (c) => ({ ...c, allergens: c.allergens == null ? null : c.allergens.split(',').filter(Boolean) });
+
   const q = {
     cakes: db.prepare(
-      "SELECT id, name, description, flavour, base_price_cents, image_url, recipe, vegan FROM cakes WHERE available = 1 AND occasion IS NULL AND category = 'cake' ORDER BY id",
+      "SELECT id, name, description, flavour, base_price_cents, image_url, recipe, vegan, allergens FROM cakes WHERE available = 1 AND occasion IS NULL AND category = 'cake' ORDER BY id",
     ),
     cupcakes: db.prepare(
-      "SELECT id, name, description, flavour, base_price_cents, image_url, recipe, vegan FROM cakes WHERE available = 1 AND occasion IS NULL AND category = 'cupcake' ORDER BY id",
+      "SELECT id, name, description, flavour, base_price_cents, image_url, recipe, vegan, allergens FROM cakes WHERE available = 1 AND occasion IS NULL AND category = 'cupcake' ORDER BY id",
     ),
     customCake: db.prepare(
       "SELECT id, name, description, flavour, base_price_cents, image_url FROM cakes WHERE available = 1 AND category = 'custom' ORDER BY id LIMIT 1",
     ),
     specials: db.prepare(
-      'SELECT id, name, description, flavour, base_price_cents, image_url, recipe, occasion, vegan FROM cakes WHERE available = 1 AND occasion IS NOT NULL ORDER BY id',
+      'SELECT id, name, description, flavour, base_price_cents, image_url, recipe, occasion, vegan, allergens FROM cakes WHERE available = 1 AND occasion IS NOT NULL ORDER BY id',
     ),
     cakeById: db.prepare('SELECT id, base_price_cents, available, occasion, category FROM cakes WHERE id = ?'),
-    cakeKind: db.prepare('SELECT category, vegan, occasion FROM cakes WHERE id = ?'),
+    cakeKind: db.prepare('SELECT category, vegan, occasion, allergens FROM cakes WHERE id = ?'),
     insertOrder: db.prepare(`
       INSERT INTO orders (ref, cake_id, size, message, needed_on, fulfilment, address,
                           customer_name, email, phone, notes, total_cents, customer_id, design)
@@ -104,15 +109,15 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
       ORDER BY o.needed_on ASC, o.id ASC`),
     setStatus: db.prepare('UPDATE orders SET status = ? WHERE id = ?'),
     allCakes: db.prepare(`
-      SELECT c.id, c.name, c.description, c.flavour, c.base_price_cents, c.image_url, c.recipe, c.available, c.occasion, c.category, c.vegan,
+      SELECT c.id, c.name, c.description, c.flavour, c.base_price_cents, c.image_url, c.recipe, c.available, c.occasion, c.category, c.vegan, c.allergens,
              (SELECT COUNT(*) FROM orders o WHERE o.cake_id = c.id) AS order_count
       FROM cakes c ORDER BY c.id`),
     otherCakeNames: db.prepare('SELECT name FROM cakes WHERE id IS NOT ?'),
     insertCake: db.prepare(
-      'INSERT INTO cakes (name, description, flavour, recipe, base_price_cents, available, category, vegan) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO cakes (name, description, flavour, recipe, base_price_cents, available, category, vegan, allergens) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ),
     updateCake: db.prepare(
-      'UPDATE cakes SET name = ?, description = ?, flavour = ?, recipe = ?, base_price_cents = ?, available = ?, category = ?, vegan = ? WHERE id = ?',
+      'UPDATE cakes SET name = ?, description = ?, flavour = ?, recipe = ?, base_price_cents = ?, available = ?, category = ?, vegan = ?, allergens = ? WHERE id = ?',
     ),
     customerByUsername: db.prepare('SELECT id, username, password_hash, name FROM customers WHERE username = ?'),
     insertCustomer: db.prepare('INSERT INTO customers (username, password_hash, name) VALUES (?, ?, ?)'),
@@ -201,7 +206,7 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
   });
 
   // Cakes can't be deleted (old orders point at them); mark them unavailable instead.
-  const cakeRow = (c) => ({ ...c, available: c.available === 1, vegan: c.vegan === 1 });
+  const cakeRow = (c) => withAllergens({ ...c, available: c.available === 1, vegan: c.vegan === 1 });
 
   // Compared in JavaScript because SQLite's lower() only handles A–Z, so "CRÈME" ≠ "crème" there.
   const foldName = (s) => withoutIgnorable(s).trim().normalize('NFC').toLocaleLowerCase('en-IN');
@@ -235,6 +240,7 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
       cakes: q.allCakes.all().map(cakeRow),
       occasions: OCCASIONS.map(({ key, name, emoji }) => ({ key, name, emoji })),
       limits: CAKE_LIMITS,
+      allergens: ALLERGENS,
       currency: CURRENCY,
       locale: LOCALE,
     });
@@ -244,7 +250,7 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
     const result = validateCake(req.body, { nameTaken: nameTakenExcept(null) });
     if (result.errors) return res.status(400).json({ errors: result.errors });
     const c = result.cake;
-    const { lastInsertRowid } = q.insertCake.run(c.name, c.description, c.flavour, c.recipe, c.basePriceCents, c.available ? 1 : 0, c.category, c.vegan ? 1 : 0);
+    const { lastInsertRowid } = q.insertCake.run(c.name, c.description, c.flavour, c.recipe, c.basePriceCents, c.available ? 1 : 0, c.category, c.vegan ? 1 : 0, c.allergens ? c.allergens.join(',') : null); // null or left out: not checked yet
     res.status(201).json({ id: Number(lastInsertRowid) });
   });
 
@@ -264,7 +270,9 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
     // "Design your own cake" always stays custom (its category isn't offered on the form), and special-occasion
     // cakes stay cakes: they are sold by size on /specials.html, so as cupcakes they couldn't be ordered (DES-BUG-01).
     const category = stored?.category === 'custom' || stored?.occasion ? stored.category : c.category;
-    const { changes } = q.updateCake.run(c.name, c.description, c.flavour, c.recipe, c.basePriceCents, c.available ? 1 : 0, category, c.vegan ? 1 : 0, id);
+    const { changes } = q.updateCake.run(c.name, c.description, c.flavour, c.recipe, c.basePriceCents, c.available ? 1 : 0, category, c.vegan ? 1 : 0,
+      c.allergens === undefined ? stored?.allergens ?? null // left out: keep the saved allergens
+        : c.allergens === null ? null : c.allergens.join(','), id);
     if (changes === 0) return res.status(404).json({ error: 'Cake not found.' });
     res.json({ ok: true });
   });
@@ -433,11 +441,13 @@ export function createApp({ db, adminPassword, now = () => new Date() }) {
   // ---- Public API ----
   app.get('/api/menu', (req, res) => {
     res.json({
-      cakes: q.cakes.all(),
-      cupcakes: q.cupcakes.all(), // "Cupcakes" section on the menu, ordered by the box
+      cakes: q.cakes.all().map(withAllergens),
+      cupcakes: q.cupcakes.all().map(withAllergens), // "Cupcakes" section on the menu, ordered by the box
       customCake: q.customCake.get() ?? null, // "Design your own cake" (null if the owner hid it)
       designOptions: DESIGN_OPTIONS,
-      specials: q.specials.all(), // special-occasion cakes, shown on /specials.html
+      allergens: ALLERGENS, // "Contains: …" labels, in order
+      allergenNote: ALLERGEN_NOTE,
+      specials: q.specials.all().map(withAllergens), // special-occasion cakes, shown on /specials.html
       occasions: upcomingOccasions(localDate(now())),
       specialWindowDays: SPECIAL_WINDOW_DAYS,
       sizes: SIZES,

@@ -93,6 +93,7 @@
   <script type="module" src="/js/account.js"></script>
   <script type="module">
     import { getJson, moneyFormatter, formatDate, el } from '/js/common.js';
+    import { setWhatsappMessage } from '/js/whatsapp.js';
 
     const loading = document.getElementById('loading');
     const ref = new URLSearchParams(location.search).get('ref');
@@ -112,6 +113,8 @@
       ];
       document.getElementById('name').textContent = order.customer_name;
       document.getElementById('ref').textContent = order.ref;
+      // The floating WhatsApp button opens a chat about this order.
+      setWhatsappMessage(`Hi Cake Shop! I have a question about my order ${order.ref} (${order.cake_name}).`);
       document.getElementById('details').replaceChildren(
         ...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]),
       );

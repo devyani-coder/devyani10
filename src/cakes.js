@@ -1,3 +1,5 @@
+import { ALLERGENS } from './config.js';
+
 export const CAKE_LIMITS = {
   nameMax: 60,
   descriptionMax: 300,
@@ -77,6 +79,23 @@ export function validateCake(input, { nameTaken = () => false } = {}) {
   const vegan = body.vegan === undefined ? false : body.vegan;
   if (typeof vegan !== 'boolean') errors.vegan = 'Please choose whether it is vegan.';
 
+  // Optional: a list of keys from ALLERGENS (none ticked = [], shown as "none of these"), or null for
+  // "not checked yet" (shown as "please ask us"). Left out = not given (the server then keeps the saved
+  // value). Saved in the order of ALLERGENS, each once.
+  let allergens;
+  if (body.allergens === null) {
+    allergens = null;
+  } else if (body.allergens !== undefined) {
+    const known = ALLERGENS.map((a) => a.key);
+    if (!Array.isArray(body.allergens) || !body.allergens.every((k) => known.includes(k))) {
+      errors.allergens = 'Please tick allergens from the list.';
+    } else {
+      allergens = known.filter((k) => body.allergens.includes(k));
+    }
+  }
+
   if (Object.keys(errors).length) return { errors };
-  return { cake: { name, description, flavour, recipe, basePriceCents, available: body.available, category, vegan } };
+  const cake = { name, description, flavour, recipe, basePriceCents, available: body.available, category, vegan };
+  if (allergens !== undefined) cake.allergens = allergens; // only when given (null = "not checked yet")
+  return { cake };
 }

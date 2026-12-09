@@ -13,7 +13,7 @@ import { openDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { validateCake, CAKE_LIMITS } from '../src/cakes.js';
 import { STARTER_CAKES, SPECIAL_CAKES, STARTER_CUPCAKES, CUSTOM_CAKE } from '../src/config.js';
-import { moneyFormatter, el } from '../public/js/common.js';
+import { moneyFormatter, el, allergenLine } from '../public/js/common.js';
 
 const PASSWORD = 'test-secret';
 const NOW = new Date(2026, 11, 4, 12, 0, 0);
@@ -254,7 +254,7 @@ describe('recipe routes', () => {
     );
     assert.deepEqual(
       Object.keys(cakes[0]).sort(),
-      ['base_price_cents', 'description', 'flavour', 'id', 'image_url', 'name', 'recipe', 'vegan'], // vegan added 2026-12-09
+      ['allergens', 'base_price_cents', 'description', 'flavour', 'id', 'image_url', 'name', 'recipe', 'vegan'], // vegan and allergens added 2026-12-09
     );
   });
 
@@ -725,6 +725,9 @@ class FakeNode {
   before(...nodes) {
     this.inserted = (this.inserted ?? []).concat(nodes); // the specials banner is placed before the grid
   }
+  after(...nodes) {
+    this.insertedAfter = (this.insertedAfter ?? []).concat(nodes); // the kitchen allergen note goes after #footer
+  }
   find(pred) {
     for (const c of this.children) {
       if (!(c instanceof FakeNode)) continue;
@@ -740,7 +743,7 @@ class FakeNode {
 async function renderMenu(base) {
   const html = read('public/index.html');
   const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
-  const importLine = "import { getJson, moneyFormatter, el } from '/js/common.js';";
+  const importLine = "import { getJson, moneyFormatter, el, allergenLine } from '/js/common.js';";
   assert.ok(script.includes(importLine), 'menu script import line changed');
   // cupcakes/cupcakes-section: the Cupcakes section added 2026-12-09 (only the cakes grid is checked here).
   const ids = { status: new FakeNode('p'), menu: new FakeNode('div'), footer: new FakeNode('p'), cupcakes: new FakeNode('div'), 'cupcakes-section': new FakeNode('section') };
@@ -748,8 +751,8 @@ async function renderMenu(base) {
   globalThis.document = { createElement: (t) => new FakeNode(t), getElementById: (id) => ids[id] };
   try {
     const AsyncFunction = (async () => {}).constructor;
-    const run = new AsyncFunction('getJson', 'moneyFormatter', 'el', script.replace(importLine, ''));
-    await run(async (url) => (await fetch(`${base}${url}`)).json(), moneyFormatter, el);
+    const run = new AsyncFunction('getJson', 'moneyFormatter', 'el', 'allergenLine', script.replace(importLine, ''));
+    await run(async (url) => (await fetch(`${base}${url}`)).json(), moneyFormatter, el, allergenLine);
   } finally {
     if (prev === undefined) delete globalThis.document;
     else globalThis.document = prev;
@@ -814,7 +817,9 @@ describe('MENU the menu page shows photos and recipes', () => {
 
   test('MENU-E-03 the recipe sits between the description and the price', () => {
     const body = byName(STARTER_CAKES[2].name).find((n) => n.className === 'cake-body');
-    assert.deepEqual(body.children.map((n) => n.tagName), ['H2', 'P', 'DETAILS', 'DIV', 'A']);
+    // The allergen line (added 2026-12-09) sits between the description and the recipe.
+    assert.deepEqual(body.children.map((n) => n.tagName), ['H2', 'P', 'P', 'DETAILS', 'DIV', 'A']);
+    assert.equal(body.children[2].className, 'allergens');
   });
 
   test('MENU-P-03 recipe line breaks are shown: .recipe p uses white-space: pre-line', () => {

@@ -119,8 +119,10 @@ const SCRIPT = (() => {
   const src = trackHtml.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
   assert.ok(src, 'inline module script not found');
   const importLine = "import { getJson, moneyFormatter, formatDate, el } from '/js/common.js';";
+  const whatsappImport = "import { setWhatsappMessage } from '/js/whatsapp.js';"; // added 2026-12-09
   assert.ok(src.includes(importLine), 'the page script imports something unexpected');
-  return src.replace(importLine, '');
+  assert.ok(src.includes(whatsappImport), 'the page script no longer imports whatsapp.js');
+  return src.replace(importLine, '').replace(whatsappImport, '');
 })();
 
 const realFetch = globalThis.fetch;
@@ -130,11 +132,18 @@ let loaded; // the page loaded in the current test, cleaned up in afterEach
  * Runs track.html's script with `search` as location.search. `respond(url)` plays the server:
  * it returns a Response or throws (network failure).
  */
+let whatsappCopies = 0;
 async function loadPage({ search = '', respond = () => { throw new Error('unexpected fetch'); } } = {}) {
   const els = pageElements();
+  // The real whatsapp.js, a fresh copy per page (it keeps the link and message in module state), with a test
+  // number and one link, so page.whatsappHref() shows the chat message the page has set.
+  const whatsapp = await import(`../public/js/whatsapp.js?track=${++whatsappCopies}`);
+  const waLink = { classList: { toggle() {} }, href: '' };
+  whatsapp.setWhatsappChat('https://wa.me/919876543210');
+  whatsapp.addWhatsappLink(waLink);
   const replaced = [];
   const fetchCalls = [];
-  const page = { els, replaced, fetchCalls };
+  const page = { els, replaced, fetchCalls, whatsappHref: () => waLink.href };
   globalThis.document = {
     getElementById: (id) => els[id] ?? null,
     createElement: (tag) => new FakeEl(tag),
@@ -144,10 +153,10 @@ async function loadPage({ search = '', respond = () => { throw new Error('unexpe
     return respond(url, opts);
   };
   const run = new Function(
-    'location', 'history', 'fetch', 'getJson', 'moneyFormatter', 'formatDate', 'el',
+    'location', 'history', 'fetch', 'getJson', 'moneyFormatter', 'formatDate', 'el', 'setWhatsappMessage',
     `'use strict';${SCRIPT}`,
   );
-  run({ search }, { replaceState: (...a) => replaced.push(a) }, fakeFetch, getJson, moneyFormatter, formatDate, el);
+  run({ search }, { replaceState: (...a) => replaced.push(a) }, fakeFetch, getJson, moneyFormatter, formatDate, el, whatsapp.setWhatsappMessage);
   page.submit = async (value) => {
     els.ref.value = value;
     let prevented = false;

@@ -341,7 +341,7 @@ describe('DAPI /api/menu', () => {
     assert.deepEqual(menu.cupcakes.map((c) => [c.id, c.name, c.base_price_cents, Boolean(c.vegan)]),
       STARTER_CUPCAKES.map((c, i) => [FIRST_CUPCAKE + i, c.name, c.basePriceCents, c.vegan]));
     assert.deepEqual(Object.keys(menu.cupcakes[0]).sort(),
-      ['base_price_cents', 'description', 'flavour', 'id', 'image_url', 'name', 'recipe', 'vegan']);
+      ['allergens', 'base_price_cents', 'description', 'flavour', 'id', 'image_url', 'name', 'recipe', 'vegan']); // allergens added 2026-12-09
     assert.deepEqual(menu.customCake, {
       id: CUSTOM_ID, name: CUSTOM_CAKE.name, description: CUSTOM_CAKE.description, flavour: CUSTOM_CAKE.flavour,
       base_price_cents: CUSTOM_CAKE.basePriceCents, image_url: null,

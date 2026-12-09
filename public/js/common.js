@@ -29,3 +29,22 @@ export function el(tag, props = {}, ...children) {
   for (const c of children) if (c != null) node.append(c);
   return node;
 }
+
+/**
+ * The "Contains: 🌾 Gluten (wheat) · 🥛 Milk" line for a cake.
+ * keys: the cake's allergen keys ([] = none of them; null = not set yet). allergens: ALLERGENS from /api/menu.
+ */
+export function allergenLine(keys, allergens = []) {
+  // Never claim "No …" without the labels to say it, and never drop a key it can't name: ask instead.
+  const named = Array.isArray(allergens) && allergens.length && Array.isArray(keys)
+    && keys.every((k) => allergens.some((a) => a.key === k));
+  if (!named) return el('p', { class: 'allergens', text: 'Allergens: please ask us before ordering.' });
+  const found = allergens.filter((a) => keys.includes(a.key));
+  if (!found.length) {
+    const names = allergens.map((a) => a.label.toLowerCase());
+    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names.join('');
+    return el('p', { class: 'allergens none', text: `No ${list} in the recipe.` });
+  }
+  return el('p', { class: 'allergens' },
+    el('strong', { text: 'Contains: ' }), found.map((a) => `${a.icon} ${a.label}`).join(' · '));
+}

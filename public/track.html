@@ -104,6 +104,7 @@
   <script type="module" src="/js/account.js"></script>
   <script type="module">
     import { getJson, moneyFormatter, formatDate, el } from '/js/common.js';
+    import { setWhatsappMessage } from '/js/whatsapp.js';
 
     const form = document.getElementById('track-form');
     const input = document.getElementById('ref');
@@ -136,6 +137,7 @@
 
     async function lookup(raw) {
       errorEl.classList.add('hidden');
+      setWhatsappMessage(''); // back to the greeting until this lookup finds an order (WA-BUG-01)
       const match = raw.match(UUID);
       if (!match) return showError('Please enter your order reference. It looks like 3f2b8c1e-1a2b-4c3d-8e9f-0a1b2c3d4e5f.');
       const ref = match[0].toLowerCase();
@@ -147,6 +149,7 @@
         if (!res.ok) throw new Error(res.status);
         render(await res.json());
         history.replaceState(null, '', `?ref=${ref}`); // so this page can be bookmarked
+        setWhatsappMessage(`Hi Cake Shop! I have a question about my order ${ref}.`);
       } catch {
         showError('Something went wrong. Please try again in a moment.');
       } finally {

@@ -93,13 +93,14 @@
 
   <script type="module" src="/js/account.js"></script>
   <script type="module">
-    import { getJson, moneyFormatter, el } from '/js/common.js';
+    import { getJson, moneyFormatter, el, allergenLine } from '/js/common.js';
 
     const status = document.getElementById('status');
     try {
       const menu = await getJson('/api/menu');
       const money = moneyFormatter(menu.currency, menu.locale);
       document.getElementById('footer').textContent = `Orders need at least ${menu.minLeadDays} days' notice.`;
+      document.getElementById('footer').after(el('p', { class: 'lead-note allergen-note', text: menu.allergenNote }));
       const grid = document.getElementById('menu');
 
       // Point to the next occasion that has special cakes customers can order now.
@@ -142,6 +143,7 @@
             cake.vegan ? el('span', { class: 'vegan-badge', text: '🌱 Vegan' }) : null,
             el(heading, { text: cake.name }),
             el('p', { text: cake.description }),
+            allergenLine(cake.allergens, menu.allergens),
             recipe,
             el('div', { class: 'price', text: `From ${money(cake.base_price_cents)}` }),
             el('a', { class: 'button', href: `/order.html?cake=${cake.id}`, text: button }),

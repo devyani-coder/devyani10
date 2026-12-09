@@ -11,7 +11,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { openDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { SHOP_INFO, MIN_LEAD_DAYS } from '../src/config.js';
-import { el, getJson, moneyFormatter, formatDate } from '../public/js/common.js';
+import { el, getJson, moneyFormatter, formatDate, allergenLine } from '../public/js/common.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const footerJs = read('public/js/footer.js');
@@ -80,7 +80,16 @@ class FakeEl {
   hasClass(c) { return this.className.split(/\s+/).includes(c); }
   // index.html shows its Cupcakes section with classList.remove('hidden') (2026-12-09).
   get classList() {
-    return { remove: (c) => { this.className = this.className.split(/\s+/).filter((x) => x && x !== c).join(' '); } };
+    const set = (c, on) => { const k = new Set(this.className.split(/\s+/).filter(Boolean)); if (on) k.add(c); else k.delete(c); this.className = [...k].join(' '); };
+    // toggle: whatsapp.js shows/hides its links (2026-12-09).
+    return { add: (c) => set(c, true), remove: (c) => set(c, false), toggle: (c, on) => set(c, on), contains: (c) => this.hasClass(c) };
+  }
+  // footer.js puts the floating WhatsApp button right after the footer; the page's allergen note goes after #footer.
+  after(...nodes) {
+    if (!this.parentNode) { (this.insertedAfter ??= []).push(...nodes); return; }
+    const kids = this.parentNode.childNodes;
+    for (const n of nodes) if (n instanceof FakeEl) n.parentNode = this.parentNode;
+    kids.splice(kids.indexOf(this) + 1, 0, ...nodes);
   }
   /** All descendants matching pred, in document order. */
   findAll(pred) {
@@ -164,7 +173,9 @@ const FULL = {
 };
 
 // ---------------------------------------------------------------- running footer.js
-const FOOTER_IMPORT = "import { getJson, el } from '/js/common.js';";
+const FOOTER_IMPORT = "import { getJson, el } from '/js/common.js';\nimport { addWhatsappLink, setWhatsappChat } from '/js/whatsapp.js';";
+// whatsapp.js keeps its state in the module, so every run gets a fresh copy of the real module.
+let whatsappCopies = 0;
 /** A Date whose "now" is fixed; new Date(x) still works normally. */
 const fixedDate = (now) => class extends Date {
   constructor(...args) { super(...(args.length ? args : [now])); }
@@ -177,21 +188,30 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
  * respond: fake server (default: the real app). Returns the elements and the requests made.
  */
 async function runFooter({ page = 'order.html', root, respond, now = new Date(2026, 11, 8, 12) } = {}) {
-  assert.ok(footerJs.startsWith(FOOTER_IMPORT), 'footer.js imports something unexpected');
+  assert.ok(footerJs.replace(/\r\n/g, '\n').startsWith(FOOTER_IMPORT), 'footer.js imports something unexpected');
   const footer = root ?? footerOf(page);
   globalThis.document = {
     getElementById: (id) => footer.find(byId(id)),
     createElement: (t) => new FakeEl(t),
+    querySelector: (sel) => {
+      assert.equal(sel, '.site-footer');
+      return footer.hasClass('site-footer') ? footer : footer.find(byClass('site-footer'));
+    },
   };
+  const whatsapp = await import(`../public/js/whatsapp.js?footer=${++whatsappCopies}`);
   const requests = [];
   globalThis.fetch = async (url) => {
     requests.push(url);
     return respond ? respond(url) : realFetch(`${base}${url}`);
   };
   const AsyncFunction = (async () => {}).constructor;
-  await new AsyncFunction('getJson', 'el', 'Date', footerJs.slice(FOOTER_IMPORT.length))(getJson, el, fixedDate(now));
+  const body = footerJs.replace(/\r\n/g, '\n').slice(FOOTER_IMPORT.length);
+  await new AsyncFunction('getJson', 'el', 'Date', 'addWhatsappLink', 'setWhatsappChat', body)(
+    getJson, el, fixedDate(now), whatsapp.addWhatsappLink, whatsapp.setWhatsappChat);
   const get = (id) => footer.find(byId(id));
-  return { footer, contact: get('footer-contact'), socials: get('footer-socials'), year: get('footer-year'), requests };
+  const site = footer.hasClass('site-footer') ? footer : footer.find(byClass('site-footer'));
+  const float = (site?.insertedAfter ?? site?.parentNode?.children ?? []).find((n) => n instanceof FakeEl && n.hasClass('whatsapp-float')) ?? null;
+  return { footer, contact: get('footer-contact'), socials: get('footer-socials'), year: get('footer-year'), requests, float, whatsapp };
 }
 /** One footer row as plain data: { cls, label, tag, text, href, target, rel }. */
 function rowData(li) {
@@ -602,8 +622,8 @@ describe('FTR-SRV footer links and files are served with the anti-framing header
 });
 
 // ================================================================ lead-time note (old footer on index and specials)
-const INDEX_IMPORT = "import { getJson, moneyFormatter, el } from '/js/common.js';";
-const SPECIALS_IMPORT = "import { getJson, moneyFormatter, formatDate, el } from '/js/common.js';";
+const INDEX_IMPORT = "import { getJson, moneyFormatter, el, allergenLine } from '/js/common.js';";
+const SPECIALS_IMPORT = "import { getJson, moneyFormatter, formatDate, el, allergenLine } from '/js/common.js';";
 /** Runs the page's inline script with elements built from the page's own markup. */
 async function runLeadPage(page, respond) {
   const src = html[page].match(/<script type="module">([\s\S]*?)<\/script>/)[1];
@@ -624,8 +644,8 @@ async function runLeadPage(page, respond) {
   globalThis.fetch = async (url) => respond(url);
   const AsyncFunction = (async () => {}).constructor;
   const body = src.replace(importLine, '');
-  if (page === 'index.html') await new AsyncFunction('getJson', 'moneyFormatter', 'el', body)(getJson, moneyFormatter, el);
-  else await new AsyncFunction('getJson', 'moneyFormatter', 'formatDate', 'el', body)(getJson, moneyFormatter, formatDate, el);
+  if (page === 'index.html') await new AsyncFunction('getJson', 'moneyFormatter', 'el', 'allergenLine', body)(getJson, moneyFormatter, el, allergenLine);
+  else await new AsyncFunction('getJson', 'moneyFormatter', 'formatDate', 'el', 'allergenLine', body)(getJson, moneyFormatter, formatDate, el, allergenLine);
   return els;
 }
 async function realMenu() {

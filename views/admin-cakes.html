@@ -87,6 +87,11 @@
         <div class="field" data-field="vegan">
           <label class="row"><input type="checkbox" id="vegan" name="vegan"> Vegan (no eggs or dairy; shows a 🌱 Vegan badge)</label>
         </div>
+        <div class="field" data-field="allergens">
+          <span class="label">Allergens <span class="hint">(shown on the menu as “Contains: …”; nothing ticked shows “No gluten (wheat), milk, egg or nuts in the recipe”)</span></span>
+          <div class="row allergen-boxes" id="allergen-boxes"></div>
+          <label class="row"><input type="checkbox" id="allergens-unknown" checked> Not checked yet (the menu says “please ask us”)</label>
+        </div>
         <div class="field" data-field="available">
           <label class="row"><input type="checkbox" id="available" name="available" checked> Show on the menu (available to order)</label>
         </div>
@@ -124,6 +129,32 @@
     let money = (c) => String(c);
     let editingId = null;
     let occasionByKey = new Map();
+    let allergenList = [];
+
+    // Allergen tick boxes. "Not checked yet" and the allergens rule each other out: ticking an allergen
+    // means they've been checked; ticking "not checked yet" clears the allergens.
+    const unknownBox = document.getElementById('allergens-unknown');
+    const allergenBoxes = () => [...form.querySelectorAll('input[name="allergen"]')];
+    function renderAllergenBoxes() {
+      document.getElementById('allergen-boxes').replaceChildren(...allergenList.map((a) =>
+        el('label', { class: 'row' }, el('input', { type: 'checkbox', name: 'allergen', value: a.key }), ` ${a.icon} ${a.label}`)));
+    }
+    // "Allergens: Gluten (wheat), Milk" line in the table.
+    function allergenSummary(c) {
+      if (c.category === 'custom') return "Allergens: from the customer's choices";
+      if (!Array.isArray(c.allergens)) return 'Allergens: not checked yet';
+      const names = allergenList.filter((a) => c.allergens.includes(a.key)).map((a) => a.label);
+      return `Allergens: ${names.length ? names.join(', ') : 'none of these'}`;
+    }
+
+    function setAllergens(keys) {
+      unknownBox.checked = !Array.isArray(keys);
+      for (const box of allergenBoxes()) box.checked = Array.isArray(keys) && keys.includes(box.value);
+    }
+    form.addEventListener('change', (e) => {
+      if (e.target.name === 'allergen' && e.target.checked) unknownBox.checked = false;
+      if (e.target === unknownBox && unknownBox.checked) for (const box of allergenBoxes()) box.checked = false;
+    });
 
     async function load() {
       try {
@@ -132,6 +163,7 @@
         const data = await res.json();
         cakes = data.cakes;
         occasionByKey = new Map((data.occasions ?? []).map((o) => [o.key, o]));
+        if (!allergenList.length) { allergenList = data.allergens ?? []; renderAllergenBoxes(); }
         limits = data.limits;
         money = moneyFormatter(data.currency, data.locale);
         form.name.maxLength = limits.nameMax;
@@ -167,7 +199,8 @@
             c.category === 'cupcake' ? el('span', { class: 'badge special', text: '🧁 Cupcakes' }) : null,
             c.category === 'custom' ? el('span', { class: 'badge special', text: '🎨 Design your own' }) : null,
             c.vegan ? el('span', { class: 'badge vegan', text: '🌱 Vegan' }) : null,
-            el('br'), el('span', { class: 'sub', text: `${c.flavour} · ${c.description}` })),
+            el('br'), el('span', { class: 'sub', text: `${c.flavour} · ${c.description}` }),
+            el('br'), el('span', { class: 'sub', text: allergenSummary(c) })),
           el('td', { text: money(c.base_price_cents) }),
           el('td', {}, el('span', { class: `badge ${c.available ? 'on' : 'off'}`, text: c.available ? 'On menu' : 'Hidden' })),
           el('td', { text: String(c.order_count) }),
@@ -181,7 +214,7 @@
         name: c.name, description: c.description, flavour: c.flavour, recipe: c.recipe,
         basePriceCents: c.base_price_cents, available: c.available,
         // "Design your own cake" keeps its own type on the server; the form only offers cake or cupcakes.
-        category: c.category === 'cupcake' ? 'cupcake' : 'cake', vegan: c.vegan,
+        category: c.category === 'cupcake' ? 'cupcake' : 'cake', vegan: c.vegan, allergens: c.allergens,
       };
     }
 
@@ -217,6 +250,7 @@
       // The design-your-own item and special-occasion cakes keep their type (the server keeps it too).
       form.category.disabled = c.category === 'custom' || !!c.occasion;
       form.vegan.checked = c.vegan;
+      setAllergens(c.allergens);
       document.getElementById('form-title').textContent = `Edit “${c.name}”`;
       saveBtn.textContent = 'Save changes';
       cancelBtn.classList.remove('hidden');
@@ -232,6 +266,7 @@
       form.reset();
       form.available.checked = true;
       form.category.disabled = false;
+      setAllergens(null);
       document.getElementById('form-title').textContent = 'Add a cake';
       saveBtn.textContent = 'Add cake';
       cancelBtn.classList.add('hidden');
@@ -281,6 +316,7 @@
         available: form.available.checked,
         category: form.category.value,
         vegan: form.vegan.checked,
+        allergens: unknownBox.checked ? null : allergenBoxes().filter((b) => b.checked).map((b) => b.value),
       };
       // An unreadable price is sent as null so the server still reports every other invalid field.
       const badPrice = Number.isNaN(body.basePriceCents);

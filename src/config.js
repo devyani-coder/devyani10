@@ -22,7 +22,7 @@ export const ORDER_STATUSES = ['new', 'confirmed', 'ready', 'completed', 'cancel
 // one line per part, starting with "Ingredients:".
 export const STARTER_CAKES = [
   {
-    name: 'Classic Chocolate',
+    name: 'Classic Chocolate', allergens: ['gluten', 'milk', 'egg'],
     description: 'Rich chocolate sponge layered with dark chocolate ganache.',
     flavour: 'Chocolate',
     basePriceCents: 85000, // ₹850
@@ -36,7 +36,7 @@ export const STARTER_CAKES = [
     ].join('\n'),
   },
   {
-    name: 'Vanilla Berry',
+    name: 'Vanilla Berry', allergens: ['gluten', 'milk', 'egg'],
     description: 'Light vanilla sponge with fresh berries and whipped cream.',
     flavour: 'Vanilla',
     basePriceCents: 80000, // ₹800
@@ -50,7 +50,7 @@ export const STARTER_CAKES = [
     ].join('\n'),
   },
   {
-    name: 'Red Velvet',
+    name: 'Red Velvet', allergens: ['gluten', 'milk', 'egg'],
     description: 'Soft red velvet layers with cream cheese frosting.',
     flavour: 'Red velvet',
     basePriceCents: 95000, // ₹950
@@ -64,7 +64,7 @@ export const STARTER_CAKES = [
     ].join('\n'),
   },
   {
-    name: 'Lemon Drizzle',
+    name: 'Lemon Drizzle', allergens: ['gluten', 'milk', 'egg'],
     description: 'Zesty lemon sponge soaked in lemon syrup with a sugar glaze.',
     flavour: 'Lemon',
     basePriceCents: 75000, // ₹750
@@ -78,7 +78,7 @@ export const STARTER_CAKES = [
     ].join('\n'),
   },
   {
-    name: 'Carrot & Walnut',
+    name: 'Carrot & Walnut', allergens: ['gluten', 'milk', 'egg', 'nuts'],
     description: 'Spiced carrot cake with walnuts and cream cheese icing.',
     flavour: 'Carrot',
     basePriceCents: 90000, // ₹900
@@ -92,7 +92,7 @@ export const STARTER_CAKES = [
     ].join('\n'),
   },
   {
-    name: 'Salted Caramel',
+    name: 'Salted Caramel', allergens: ['gluten', 'milk', 'egg'],
     description: 'Caramel sponge with salted caramel buttercream.',
     flavour: 'Caramel',
     basePriceCents: 99000, // ₹990
@@ -134,31 +134,31 @@ export const OCCASIONS = [
 // New launch cakes for the occasions above. Seeded with the starter cakes (and added once to
 // databases made before occasions existed). They show on /specials.html, not on the main menu.
 export const SPECIAL_CAKES = [
-  { occasion: 'christmas', name: 'Christmas Plum Cake', flavour: 'Fruit',
+  { occasion: 'christmas', name: 'Christmas Plum Cake', allergens: ['gluten', 'milk', 'egg', 'nuts'], flavour: 'Fruit',
     description: 'Dark, moist fruit cake with rum-soaked raisins, dates and warm spices.', basePriceCents: 110000,
     imageUrl: '/images/christmas-plum-cake.jpeg' },
-  { occasion: 'christmas', name: 'Chocolate Yule Log', flavour: 'Chocolate',
+  { occasion: 'christmas', name: 'Chocolate Yule Log', allergens: ['gluten', 'milk', 'egg'], flavour: 'Chocolate',
     description: 'Chocolate sponge roll filled with cream, finished like a snowy log.', basePriceCents: 125000,
     imageUrl: '/images/chocolate-yule-log.jpeg' },
-  { occasion: 'new-year', name: 'Midnight Sparkle Cake', flavour: 'Chocolate',
+  { occasion: 'new-year', name: 'Midnight Sparkle Cake', allergens: ['gluten', 'milk', 'egg'], flavour: 'Chocolate',
     description: 'Dark chocolate cake with edible gold shimmer and a champagne-style cream.', basePriceCents: 120000,
     imageUrl: '/images/midnight-sparkle-cake.jpeg' },
-  { occasion: 'valentines', name: 'Red Velvet Heart', flavour: 'Red velvet',
+  { occasion: 'valentines', name: 'Red Velvet Heart', allergens: ['gluten', 'milk', 'egg'], flavour: 'Red velvet',
     description: 'Heart-shaped red velvet with cream cheese frosting and rose petals.', basePriceCents: 115000,
     imageUrl: '/images/red-velvet-heart.jpeg' },
-  { occasion: 'valentines', name: 'Strawberry Love Cake', flavour: 'Strawberry',
+  { occasion: 'valentines', name: 'Strawberry Love Cake', allergens: ['gluten', 'milk', 'egg'], flavour: 'Strawberry',
     description: 'Vanilla sponge layered with fresh strawberries and pink cream.', basePriceCents: 105000,
     imageUrl: '/images/strawberry-love-cake.jpeg' },
-  { occasion: 'mothers-day', name: 'Rose & Pistachio Cake', flavour: 'Pistachio',
+  { occasion: 'mothers-day', name: 'Rose & Pistachio Cake', allergens: ['gluten', 'milk', 'egg', 'nuts'], flavour: 'Pistachio',
     description: 'Pistachio sponge with rose cream and crushed pistachios.', basePriceCents: 115000,
     imageUrl: '/images/rose-pistachio-cake.jpeg' },
-  { occasion: 'fathers-day', name: 'Coffee Walnut Cake', flavour: 'Coffee',
+  { occasion: 'fathers-day', name: 'Coffee Walnut Cake', allergens: ['gluten', 'milk', 'egg', 'nuts'], flavour: 'Coffee',
     description: 'Espresso sponge with walnuts and coffee buttercream.', basePriceCents: 100000,
     imageUrl: '/images/coffee-walnut-cake.jpeg' },
-  { occasion: 'thanksgiving', name: 'Pumpkin Spice Cake', flavour: 'Pumpkin',
+  { occasion: 'thanksgiving', name: 'Pumpkin Spice Cake', allergens: ['gluten', 'milk', 'egg'], flavour: 'Pumpkin',
     description: 'Pumpkin and cinnamon sponge with maple cream cheese frosting.', basePriceCents: 110000,
     imageUrl: '/images/pumpkin-spice-cake.jpeg' },
-  { occasion: 'thanksgiving', name: 'Pecan Caramel Cake', flavour: 'Caramel',
+  { occasion: 'thanksgiving', name: 'Pecan Caramel Cake', allergens: ['gluten', 'milk', 'egg', 'nuts'], flavour: 'Caramel',
     description: 'Brown sugar sponge with caramel and toasted pecans.', basePriceCents: 120000,
     imageUrl: '/images/pecan-caramel-cake.jpeg' },
 ];
@@ -197,19 +197,32 @@ export const ALL_SIZES = { ...SIZES, ...CUPCAKE_SIZES };
 
 // Seeded with the starter cakes (and added once to databases made before cupcakes existed).
 export const STARTER_CUPCAKES = [
-  { name: 'Vanilla Sprinkle Cupcakes', flavour: 'Vanilla', basePriceCents: 45000, vegan: false,
+  { name: 'Vanilla Sprinkle Cupcakes', allergens: ['gluten', 'milk', 'egg'], flavour: 'Vanilla', basePriceCents: 45000, vegan: false,
     imageUrl: '/images/vanilla-sprinkle-cupcakes.jpeg',
     description: 'Fluffy vanilla cupcakes with vanilla buttercream and rainbow sprinkles.' },
-  { name: 'Chocolate Fudge Cupcakes', flavour: 'Chocolate', basePriceCents: 50000, vegan: false,
+  { name: 'Chocolate Fudge Cupcakes', allergens: ['gluten', 'milk', 'egg'], flavour: 'Chocolate', basePriceCents: 50000, vegan: false,
     imageUrl: '/images/chocolate-fudge-cupcakes.jpeg',
     description: 'Rich chocolate cupcakes with a fudgy chocolate frosting.' },
-  { name: 'Red Velvet Cupcakes', flavour: 'Red velvet', basePriceCents: 55000, vegan: false,
+  { name: 'Red Velvet Cupcakes', allergens: ['gluten', 'milk', 'egg'], flavour: 'Red velvet', basePriceCents: 55000, vegan: false,
     imageUrl: '/images/red-velvet-cupcakes.jpeg',
     description: 'Soft red velvet cupcakes topped with cream cheese frosting.' },
-  { name: 'Vegan Chocolate Cupcakes', flavour: 'Chocolate', basePriceCents: 55000, vegan: true,
+  { name: 'Vegan Chocolate Cupcakes', allergens: ['gluten'], flavour: 'Chocolate', basePriceCents: 55000, vegan: true,
     imageUrl: '/images/vegan-chocolate-cupcakes.jpeg',
     description: 'Plant-based chocolate cupcakes with dark chocolate and coconut-cream frosting. No eggs or dairy.' },
 ];
+
+// ---- Allergens ----
+// The allergens shown on every cake ("Contains: …"), in this order. Each cake stores the keys it contains
+// (`allergens` above, editable on /admin/cakes); a designed cake gets them from its choices (DESIGN_OPTIONS).
+// Starting values set by Claude from the recipes: the owner should check them against the real recipes.
+export const ALLERGENS = [
+  { key: 'gluten', label: 'Gluten (wheat)', icon: '🌾' },
+  { key: 'milk', label: 'Milk', icon: '🥛' },
+  { key: 'egg', label: 'Egg', icon: '🥚' },
+  { key: 'nuts', label: 'Nuts', icon: '🥜' },
+];
+// Shown with the allergens on the menu, specials and the designer.
+export const ALLERGEN_NOTE = 'Everything is baked in one kitchen that also uses wheat, milk, egg and nuts, so traces are possible. Tell us about any allergy when you order.';
 
 // ---- Design your own cake ----
 // The "Design your own cake" item on the menu (price is for a 6" cake; the usual size extras apply).
@@ -228,50 +241,50 @@ export const DESIGN_OPTIONS = {
   diet: {
     label: 'Recipe',
     choices: [
-      { key: 'regular', label: 'Regular', extraCents: 0, vegan: false },
-      { key: 'eggless', label: 'Eggless', extraCents: 5000, vegan: false },
-      { key: 'vegan', label: 'Vegan (no eggs or dairy)', extraCents: 15000, vegan: true },
+      { key: 'regular', label: 'Regular', extraCents: 0, vegan: false, allergens: ['milk', 'egg'] },
+      { key: 'eggless', label: 'Eggless', extraCents: 5000, vegan: false, allergens: ['milk'] },
+      { key: 'vegan', label: 'Vegan (no eggs or dairy)', extraCents: 15000, vegan: true, allergens: [] },
     ],
   },
   sponge: {
     label: 'Sponge',
     choices: [
-      { key: 'vanilla', label: 'Vanilla', extraCents: 0, vegan: true },
-      { key: 'chocolate', label: 'Chocolate', extraCents: 0, vegan: true },
-      { key: 'red-velvet', label: 'Red velvet', extraCents: 5000, vegan: true },
-      { key: 'lemon', label: 'Lemon', extraCents: 0, vegan: true },
-      { key: 'coffee', label: 'Coffee', extraCents: 0, vegan: true },
+      { key: 'vanilla', label: 'Vanilla', extraCents: 0, vegan: true, allergens: [] },
+      { key: 'chocolate', label: 'Chocolate', extraCents: 0, vegan: true, allergens: [] },
+      { key: 'red-velvet', label: 'Red velvet', extraCents: 5000, vegan: true, allergens: [] },
+      { key: 'lemon', label: 'Lemon', extraCents: 0, vegan: true, allergens: [] },
+      { key: 'coffee', label: 'Coffee', extraCents: 0, vegan: true, allergens: [] },
     ],
   },
   flour: {
     label: 'Flour',
     choices: [
-      { key: 'regular', label: 'Regular (refined wheat)', extraCents: 0, vegan: true },
-      { key: 'whole-wheat', label: 'Whole wheat', extraCents: 5000, vegan: true },
-      { key: 'ragi', label: 'Ragi (finger millet)', extraCents: 10000, vegan: true },
-      { key: 'oat', label: 'Oat flour', extraCents: 8000, vegan: true },
-      { key: 'almond', label: 'Almond flour', extraCents: 20000, vegan: true, note: 'contains nuts' },
+      { key: 'regular', label: 'Regular (refined wheat)', extraCents: 0, vegan: true, allergens: ['gluten'] },
+      { key: 'whole-wheat', label: 'Whole wheat', extraCents: 5000, vegan: true, allergens: ['gluten'] },
+      { key: 'ragi', label: 'Ragi (finger millet)', extraCents: 10000, vegan: true, allergens: [] },
+      { key: 'oat', label: 'Oat flour', extraCents: 8000, vegan: true, allergens: ['gluten'] },
+      { key: 'almond', label: 'Almond flour', extraCents: 20000, vegan: true, note: 'contains nuts', allergens: ['nuts'] },
     ],
   },
   filling: {
     label: 'Filling',
     choices: [
-      { key: 'vanilla-buttercream', label: 'Vanilla buttercream', extraCents: 0, vegan: false },
-      { key: 'chocolate-ganache', label: 'Chocolate ganache', extraCents: 5000, vegan: false },
-      { key: 'cream-cheese', label: 'Cream cheese', extraCents: 8000, vegan: false },
-      { key: 'salted-caramel', label: 'Salted caramel', extraCents: 6000, vegan: false },
-      { key: 'strawberry-compote', label: 'Strawberry compote', extraCents: 5000, vegan: true },
-      { key: 'coconut-ganache', label: 'Dark chocolate & coconut cream', extraCents: 8000, vegan: true },
+      { key: 'vanilla-buttercream', label: 'Vanilla buttercream', extraCents: 0, vegan: false, allergens: ['milk'] },
+      { key: 'chocolate-ganache', label: 'Chocolate ganache', extraCents: 5000, vegan: false, allergens: ['milk'] },
+      { key: 'cream-cheese', label: 'Cream cheese', extraCents: 8000, vegan: false, allergens: ['milk'] },
+      { key: 'salted-caramel', label: 'Salted caramel', extraCents: 6000, vegan: false, allergens: ['milk'] },
+      { key: 'strawberry-compote', label: 'Strawberry compote', extraCents: 5000, vegan: true, allergens: [] },
+      { key: 'coconut-ganache', label: 'Dark chocolate & coconut cream', extraCents: 8000, vegan: true, allergens: [] },
     ],
   },
   topping: {
     label: 'Topping',
     choices: [
-      { key: 'none', label: 'No topping', extraCents: 0, vegan: true },
-      { key: 'fresh-fruit', label: 'Fresh fruit', extraCents: 10000, vegan: true },
-      { key: 'dark-chocolate', label: 'Dark chocolate shavings', extraCents: 6000, vegan: true },
-      { key: 'sprinkles', label: 'Rainbow sprinkles', extraCents: 3000, vegan: false },
-      { key: 'toasted-almonds', label: 'Toasted almonds', extraCents: 8000, vegan: true, note: 'contains nuts' },
+      { key: 'none', label: 'No topping', extraCents: 0, vegan: true, allergens: [] },
+      { key: 'fresh-fruit', label: 'Fresh fruit', extraCents: 10000, vegan: true, allergens: [] },
+      { key: 'dark-chocolate', label: 'Dark chocolate shavings', extraCents: 6000, vegan: true, allergens: [] },
+      { key: 'sprinkles', label: 'Rainbow sprinkles', extraCents: 3000, vegan: false, allergens: [] },
+      { key: 'toasted-almonds', label: 'Toasted almonds', extraCents: 8000, vegan: true, note: 'contains nuts', allergens: ['nuts'] },
     ],
   },
 };

@@ -12,9 +12,10 @@ import { addDays } from '../src/orders.js';
 import { validateDesign } from '../src/design.js';
 import {
   STARTER_CAKES, SPECIAL_CAKES, STARTER_CUPCAKES, CUSTOM_CAKE, DESIGN_OPTIONS, SIZES, CUPCAKE_SIZES,
-  DELIVERY_FEE_CENTS, MIN_LEAD_DAYS, CURRENCY, LOCALE,
+  DELIVERY_FEE_CENTS, MIN_LEAD_DAYS, CURRENCY, LOCALE, ALLERGENS,
 } from '../src/config.js';
-import { moneyFormatter, formatDate, el } from '../public/js/common.js';
+import { moneyFormatter, formatDate, el, allergenLine } from '../public/js/common.js';
+import { drawCakePreview } from '../public/js/cake-preview.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const money = moneyFormatter(CURRENCY, LOCALE);
@@ -72,6 +73,7 @@ class FakeEl {
   }
   replaceChildren(...nodes) { this.childNodes = []; this.append(...nodes); }
   before(...nodes) { (this.insertedBefore ??= []).push(...nodes); }
+  after(...nodes) { (this.insertedAfter ??= []).push(...nodes); }
   remove() {
     this.removed = true;
     if (this.parentNode) this.parentNode.childNodes = this.parentNode.childNodes.filter((c) => c !== this);
@@ -159,7 +161,15 @@ async function startApp(change) {
 
 const ORDER_HTML = read('public/order.html');
 const ORDER_JS = read('public/js/order.js');
-const ORDER_IMPORTS = ["import { getJson, moneyFormatter, el } from '/js/common.js';", "import { account } from '/js/account.js';"];
+const ORDER_IMPORTS = [
+  "import { getJson, moneyFormatter, el, allergenLine } from '/js/common.js';",
+  "import { account } from '/js/account.js';",
+  "import { drawCakePreview } from '/js/cake-preview.js';",
+  "import { addWhatsappLink, setWhatsappMessage } from '/js/whatsapp.js';",
+];
+// whatsapp.js keeps its link and message in module state, so every page run gets its own copy of the real module.
+let whatsappCopies = 0;
+const freshWhatsapp = () => import(`../public/js/whatsapp.js?copy=${++whatsappCopies}`);
 
 /** Runs public/js/order.js on the real order.html markup against a real app. `menu` replaces /api/menu if given. */
 async function openOrderForm({ search = '', menu, respond } = {}) {
@@ -186,11 +196,14 @@ async function openOrderForm({ search = '', menu, respond } = {}) {
   const src = ORDER_IMPORTS.reduce((s, line) => { assert.ok(s.includes(line), `order.js import changed: ${line}`); return s.replace(line, ''); }, ORDER_JS);
   const AsyncFunction = (async () => {}).constructor;
   const document = { getElementById: byId, createElement: make };
-  await new AsyncFunction('getJson', 'moneyFormatter', 'el', 'account', 'document', 'location', 'CSS', 'FormData', 'fetch', src)(
-    realGet, moneyFormatter, el, Promise.resolve(null), document, location, { escape: (s) => s }, FakeFormData, fakeFetch,
+  const whatsapp = await freshWhatsapp();
+  await new AsyncFunction('getJson', 'moneyFormatter', 'el', 'allergenLine', 'account', 'drawCakePreview', 'addWhatsappLink', 'setWhatsappMessage',
+    'document', 'location', 'CSS', 'FormData', 'fetch', src)(
+    realGet, moneyFormatter, el, allergenLine, Promise.resolve(null), drawCakePreview, whatsapp.addWhatsappLink, whatsapp.setWhatsappMessage,
+    document, location, { escape: (s) => s }, FakeFormData, fakeFetch,
   );
   const page = {
-    srv, form, byId, location, sent,
+    srv, form, byId, location, sent, whatsapp,
     select: form.cakeId,
     radios: (name) => form.querySelectorAll(`input[name="${name}"]`),
     radio: (name, value) => form.querySelectorAll(`input[name="${name}"]`).find((r) => r.value === value),
@@ -217,7 +230,8 @@ async function openOrderForm({ search = '', menu, respond } = {}) {
 }
 
 // Every test needs the global document for el(); set once for the file.
-globalThis.document = { createElement: make, getElementById: () => null };
+// createElementNS: the cake preview (public/js/cake-preview.js) draws SVG elements.
+globalThis.document = { createElement: make, createElementNS: (ns, tag) => make(tag), getElementById: () => null };
 
 async function fillDetails(p, extra = {}) {
   const values = { neededOn: NEEDED, customerName: 'Asha', email: 'asha@example.com', phone: '98765 43210', ...extra };
@@ -413,7 +427,7 @@ describe('DUI-E-15 no HTML injection in the new page code', () => {
 });
 
 // ================================================================ menu page
-const INDEX_IMPORT = "import { getJson, moneyFormatter, el } from '/js/common.js';";
+const INDEX_IMPORT = "import { getJson, moneyFormatter, el, allergenLine } from '/js/common.js';";
 async function renderIndex(menu) {
   const html = read('public/index.html');
   const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
@@ -426,7 +440,7 @@ async function renderIndex(menu) {
   globalThis.document = { createElement: make, getElementById: (id) => ids[id] ?? null };
   try {
     const AsyncFunction = (async () => {}).constructor;
-    await new AsyncFunction('getJson', 'moneyFormatter', 'el', script.replace(INDEX_IMPORT, ''))(async () => menu, moneyFormatter, el);
+    await new AsyncFunction('getJson', 'moneyFormatter', 'el', 'allergenLine', script.replace(INDEX_IMPORT, ''))(async () => menu, moneyFormatter, el, allergenLine);
   } finally {
     globalThis.document = prev;
   }
@@ -508,14 +522,17 @@ describe('DCNF confirmation and track pages show the design', () => {
   async function confirmationRows(api) {
     const html = read('public/confirmation.html');
     const imp = "import { getJson, moneyFormatter, formatDate, el } from '/js/common.js';";
+    const impWa = "import { setWhatsappMessage } from '/js/whatsapp.js';";
     const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
     assert.ok(script.includes(imp));
+    assert.ok(script.includes(impWa));
     const ids = Object.fromEntries(['loading', 'name', 'ref', 'details', 'content'].map((id) => [id, new FakeEl('div')]));
     const prev = globalThis.document;
     globalThis.document = { createElement: make, getElementById: (id) => ids[id] };
     try {
-      await new (async () => {}).constructor('getJson', 'moneyFormatter', 'formatDate', 'el', 'location', script.replace(imp, ''))(
-        async () => api, moneyFormatter, formatDate, el, { search: '?ref=abc' });
+      const { setWhatsappMessage } = await freshWhatsapp();
+      await new (async () => {}).constructor('getJson', 'moneyFormatter', 'formatDate', 'el', 'setWhatsappMessage', 'location', script.replace(imp, '').replace(impWa, ''))(
+        async () => api, moneyFormatter, formatDate, el, setWhatsappMessage, { search: '?ref=abc' });
     } finally {
       globalThis.document = prev;
     }
@@ -565,8 +582,10 @@ describe('DADMP owner\'s pages', () => {
     const srv = await startApp((db) => db.exec('UPDATE cakes SET vegan = 1 WHERE id = 1'));
     const { cakes, occasions } = await (await fetch(`${srv.base}/api/admin/cakes`, { headers: { authorization: `Basic ${Buffer.from('o:x').toString('base64')}` } })).json();
     const rowsEl = new FakeEl('tbody');
-    const render = new Function('rowsEl', 'cakes', 'occasionByKey', 'el', 'money', 'editingId', 'setAvailable', 'startEdit',
-      `${slice('    function render() {', '\n    }\n')}; return render;`)(rowsEl, cakes, new Map(occasions.map((o) => [o.key, o])), el, money, null, () => {}, () => {});
+    // allergenSummary is sliced from the page too (the real one), with the allergen list the API sends.
+    const render = new Function('rowsEl', 'cakes', 'occasionByKey', 'el', 'money', 'editingId', 'setAvailable', 'startEdit', 'allergenList',
+      `${slice('    function allergenSummary(c) {', '\n    }\n')} ${slice('    function render() {', '\n    }\n')}; return render;`)(
+      rowsEl, cakes, new Map(occasions.map((o) => [o.key, o])), el, money, null, () => {}, () => {}, ALLERGENS);
     render();
     const badges = (id) => rowsEl.children[id - 1].descendants().filter(byClass('badge')).filter((b) => !b.hasClass('on') && !b.hasClass('off')).map((b) => b.textContent);
     assert.deepEqual(badges(1), ['🌱 Vegan']);
@@ -587,11 +606,13 @@ describe('DADMP owner\'s pages', () => {
       const fields = ['name', 'flavour', 'description', 'recipe', 'price', 'available', 'category', 'vegan'];
       const form = Object.fromEntries(fields.map((f) => [f, { value: '', checked: false, disabled: false, focus() {} }]));
       form.scrollIntoView = () => {};
-      const startEdit = new Function('form', 'document', 'saveBtn', 'cancelBtn', 'clearMessages', 'updateCounters', 'render',
+      const allergensSet = [];
+      const startEdit = new Function('form', 'document', 'saveBtn', 'cancelBtn', 'clearMessages', 'updateCounters', 'render', 'setAllergens',
         `let editingId; ${slice('    function startEdit(c) {', '\n    }\n')}; return startEdit;`)(
-        form, { getElementById: () => ({}) }, {}, { classList: { remove() {} } }, () => {}, () => {}, () => {});
-      startEdit({ id: 1, name: 'X', flavour: 'Y', description: 'Z', recipe: '', base_price_cents: 85000, available: true, ...c });
+        form, { getElementById: () => ({}) }, {}, { classList: { remove() {} } }, () => {}, () => {}, () => {}, (keys) => allergensSet.push(keys));
+      startEdit({ id: 1, name: 'X', flavour: 'Y', description: 'Z', recipe: '', base_price_cents: 85000, available: true, allergens: ['milk'], ...c });
       assert.deepEqual([form.category.value, form.category.disabled, form.vegan.checked], [value, disabled, c.vegan]);
+      assert.deepEqual(allergensSet, [['milk']]); // the allergen tick boxes are set from the saved allergens
     });
   }
 

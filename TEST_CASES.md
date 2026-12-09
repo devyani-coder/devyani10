@@ -374,10 +374,31 @@ Cupcakes are sold in boxes of 6 (price shown) or 12 (+₹400) and have no messag
 | DES-M-12 | Old database upgrade | Copy a database from before this change to a temp folder, set `DB_FILE` to it and start the server | Starts cleanly; old orders unchanged; cupcakes and "Design your own cake" appear once; restarting adds nothing | |
 | DES-M-13 | Cupcake photos framed well | Open `/` at 1280 px, then at 375 px and 320 px (phone); look at the four cupcake cards | Each card shows its own photo (Vanilla Sprinkle, Chocolate Fudge, Red Velvet, Vegan Chocolate; no 🧁), filling the 4:3 box (16:10 on phones) with the cupcakes centred and not cut off awkwardly, not blurry or stretched, same height as the cake photos in the row above | |
 
+## Live cake preview, allergens and WhatsApp (`/order.html`, `/`, `/specials.html`, `/admin/cakes`, every customer page)
+
+The designer draws the cake live; cake cards and the designer show allergens; a WhatsApp "Chat to order" button appears once `SHOP_INFO.contact.whatsapp` has a number (it ships empty). Automated checks: `test/cake-preview.test.js` (PRV-*, PRV-UI-*, PRV-ALG-*), `test/allergens.test.js` (ALG-*), `test/whatsapp.test.js` (WA-*). For PAW-M-10…14 set a made-up number such as `'+91 00000 22222'` in a local copy of the config, on a test server with its own `DB_FILE` (never the live site), and put it back afterwards.
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| PAW-M-01 | Preview looks like a cake | Open `/order.html?cake=20` at 1280 px | Above the choices: a three-layer cake on a plate, pale vanilla sponge, cream filling between layers and on top with drips; no topping; no label under it | |
+| PAW-M-02 | Preview follows each choice | Change Sponge to Chocolate, Red velvet, Lemon, Coffee; Filling through all six; Flour to Whole wheat, Ragi, Oat, Almond, Regular; Topping through all five | Sponge and filling colours change at once; speckles appear for the four special flours (none for Regular); fruit, chocolate shavings, sprinkles or almonds sit on top; "No topping" leaves it plain; nothing flickers or jumps between redraws | |
+| PAW-M-03 | Size and message | Pick 6", 8", 10"; type "Happy Birthday" then a 40-character message, then one ending in 🎂🎉 | The cake gets wider with the size and still fits the box; the message appears on a little sign; long messages show 21 characters + "…"; emoji are never shown as a broken □ or � | |
+| PAW-M-04 | Vegan / eggless label | Tick Vegan, then Eggless, then Regular | "🌱 Vegan" (green) or "Eggless" (brown) under the plate; nothing for Regular | |
+| PAW-M-05 | Preview on phones and with a screen reader | At 375 px and 320 px; then Narrator on the picture | Preview scales down, no sideways scrolling; Narrator reads "Preview of your cake: Recipe: …, Sponge: …" and announces changes politely | |
+| PAW-M-06 | Allergens on cards | Open `/` and `/specials.html` | Each cake, cupcake and special card has a "Contains: 🌾 Gluten (wheat) · 🥛 Milk · 🥚 Egg" line under the description (Carrot & Walnut, Christmas Plum Cake etc. also "🥜 Nuts"; Vegan Chocolate Cupcakes only gluten); the kitchen note is under "Orders need at least … notice." | |
+| PAW-M-07 | Allergens in the designer | In the designer pick Vegan + Ragi + Strawberry compote + Fresh fruit; then Eggless + Almond flour + Toasted almonds | First: "No gluten (wheat), milk, egg or nuts in the recipe." plus the kitchen note; second: "Contains: 🥛 Milk · 🥜 Nuts"; it updates as soon as a choice changes | |
+| PAW-M-08 | Owner sets allergens | On `/admin/cakes` click "Add a cake" | "Not checked yet" is ticked and no allergen is; ticking Milk unticks "Not checked yet"; ticking "Not checked yet" clears the allergens; save a cake with nothing ticked → its card says "No gluten (wheat), milk, egg or nuts in the recipe."; with "Not checked yet" → "Allergens: please ask us before ordering."; the table shows "Allergens: none of these" / "not checked yet" | |
+| PAW-M-09 | Allergens kept on edit and hide | Edit Red Velvet (boxes show Gluten, Milk, Egg), change only the description, save; then Hide and Show it; restart the test server | Allergens still Gluten, Milk, Egg after each step | |
+| PAW-M-10 | No WhatsApp button by default | With the shipped config, open `/`, `/order.html`, `/confirmation.html?ref=…`, `/track.html` | No floating button and no "Send these choices on WhatsApp" anywhere | |
+| PAW-M-11 | Floating button | With a test number set, open `/` at 1280 px, then 375 px; print preview | Green "💬 Chat to order" pill bottom-right that never covers the footer's last line; icon only on phones; hidden in print; it opens WhatsApp (web or app) in a new tab with "Hi Cake Shop! I'd like to order a cake." | |
+| PAW-M-12 | Order choices on WhatsApp | Test number set; on `/order.html?cake=20` choose a design, 8", a message with quotes and &, a date, Delivery; fill name, email, phone, address, notes; click "Send these choices on WhatsApp" | WhatsApp opens with the cake, size, each design choice, the message, the date, "Delivery" and "Total shown on the website: ₹…" (same as the page); no name, email, phone, address or notes | |
+| PAW-M-13 | Order reference on WhatsApp | Test number set; place a test order; on its confirmation page click the button; then on `/track.html` look it up, then type a wrong reference and click the button again | Confirmation: "…question about my order <ref> (<cake>)."; track: "…my order <ref>."; after the failed lookup: the plain greeting | |
+| PAW-M-14 | Keyboard | Tab to the floating button and the summary link | Visible focus ring; Enter opens WhatsApp in a new tab | |
+
 ## General
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
 | G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
 | G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
-| G-03 | Automated tests | Run `npm test` | All tests pass (2622 at the time of writing: 2620 pass, 2 todo for open bugs ACC-BUG-03 and DBL-BUG-03) | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (2843 at the time of writing: 2841 pass, 2 todo for open bugs ACC-BUG-03 and DBL-BUG-03) | |

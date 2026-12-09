@@ -357,3 +357,35 @@ body {
 .banner-button { min-width: 210px; flex: none; }
 @media (max-width: 480px) { .banner-button { width: 100%; } }
 .specials-banner { padding-left: 20px; padding-right: 20px; } /* same side padding as .design-banner, so the buttons line up */
+
+/* Live cake preview in the designer (public/js/cake-preview.js) */
+.cake-preview { display: block; width: 100%; max-width: 360px; height: auto; margin: 4px auto 12px; background: radial-gradient(ellipse at 50% 40%, #fff, #fff3ec 70%); border-radius: var(--radius); }
+
+/* Allergens ("Contains: …") on cake cards and in the designer */
+.allergens { font-size: 0.86rem; color: var(--text); margin: 0 0 10px; }
+.allergens strong { font-weight: 700; }
+.allergens.none { color: var(--muted); }
+.allergen-note { margin-top: 4px; }
+.design-allergens { margin: 0 0 12px; }
+.design-allergens .allergens { margin-bottom: 2px; text-align: center; }
+.design-allergens .hint { text-align: center; margin: 0; }
+
+/* WhatsApp "Chat to order" (public/js/whatsapp.js): shown only once SHOP_INFO has a WhatsApp number.
+   Deep WhatsApp green, so the white text has 6.2:1 contrast. */
+.whatsapp-float {
+  position: fixed; right: 20px; bottom: 20px; z-index: 15;
+  display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px;
+  background: #0f6e56; color: #fff; border-radius: 999px; font-weight: 700; text-decoration: none;
+  box-shadow: 0 6px 18px rgba(15, 110, 86, 0.35);
+}
+.whatsapp-float:hover, .whatsapp-float:focus-visible { background: #075e54; color: #fff; }
+.whatsapp-float:focus-visible { outline: 3px solid var(--accent-dark); outline-offset: 3px; }
+.whatsapp-icon { font-size: 1.2rem; line-height: 1; }
+/* Room under the footer so the button never covers its last line. */
+body:has(.whatsapp-float:not(.hidden)) .site-footer { padding-bottom: 72px; }
+.whatsapp-inline { display: block; width: 100%; margin-top: 12px; text-align: center; }
+@media (max-width: 480px) {
+  .whatsapp-float { right: 14px; bottom: 14px; padding: 14px; }
+  .whatsapp-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media print { .whatsapp-float, .whatsapp-inline { display: none !important; } }
