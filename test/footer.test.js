@@ -696,12 +696,30 @@ describe('FTR-CSS footer styles', () => {
     assert.deepEqual(rule('.lead-note'), { 'text-align': 'center', color: 'var(--muted)', 'font-size': '0.85rem', padding: '24px 16px', margin: '0' });
   });
 
-  // Since 9 Dec 2026 the footer has no colour of its own (owner's request): it sits on the page background,
-  // so its text uses the site's own text colours, whose contrast over the patterned background is checked
-  // in test/background.test.js (BG-CON-*).
-  test('FTR-CSS-P-02 the footer is transparent and its text uses only the site text colours (contrast checked with the background)', () => {
-    assert.equal(rule('.site-footer').background, 'transparent');
-    assert.match(rule('.site-footer')['border-top'], /^1px solid var\(--border\)$/);
+  // Since 9 Dec 2026 the footer is a soft peach band (owner's request), with the site's own text colours.
+  test('FTR-CSS-P-02 the footer is peach and its text uses the site text colours with at least 4.5:1 contrast on it', () => {
+    const bg = rule('.site-footer').background;
+    assert.match(bg, /^#[0-9a-f]{6}$/i);
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16));
+    assert.ok(r > g && g > b && r >= 0xf0 && b >= 0xa0, `${bg} should be a light peach (red > green > blue, light)`);
+    const vars = Object.fromEntries([...css.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
+    const resolve = (c) => c.replace(/^var\(--([a-z-]+)\)$/, (_, n) => vars[n]);
+    for (const [name, c] of Object.entries({
+      text: rule('.site-footer').color,
+      links: rule('.site-footer a').color,
+      hover: rule('.site-footer a:hover, .site-footer a:focus-visible').color,
+      label: rule('.footer-label').color,
+      copy: rule('.footer-copy').color,
+      soon: rule('.footer-soon').color,
+      heading: rule('.footer-heading').color,
+    })) {
+      const hex = resolve(c);
+      assert.match(hex, /^#[0-9a-f]{6}$/i, `${name}: ${c}`);
+      assert.ok(contrast(hex, bg) >= 4.5, `${name} ${c} on ${bg}: ${contrast(hex, bg).toFixed(2)}`);
+    }
+  });
+
+  test('FTR-CSS-P-02b the footer text uses only the site text colours', () => {
     const colours = {
       text: rule('.site-footer').color,
       links: rule('.site-footer a').color,
