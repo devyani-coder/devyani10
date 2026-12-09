@@ -23,13 +23,24 @@ try {
 const money = moneyFormatter(menu.currency, menu.locale);
 const specials = menu.specials ?? [];
 const occasions = menu.occasions ?? [];
-const cakesById = new Map([...menu.cakes, ...specials].map((c) => [String(c.id), c]));
+const cupcakes = menu.cupcakes ?? [];
+const customCake = menu.customCake ?? null;
+const cakesById = new Map([...menu.cakes, ...specials, ...cupcakes, ...(customCake ? [customCake] : [])]
+  .map((c) => [String(c.id), c]));
+const isCupcake = (c) => cupcakes.includes(c);
+const isCustom = (c) => !!customCake && c === customCake;
+const sizesOf = (c) => (isCupcake(c) ? menu.cupcakeSizes : menu.sizes);
 const occasionByKey = new Map(occasions.map((o) => [o.key, o]));
 
 // Cake dropdown, preselected from ?cake=. Special-occasion cakes are listed under their
 // occasion, but only for occasions within the order window.
 const cakeSelect = form.cakeId;
 for (const c of menu.cakes) cakeSelect.append(el('option', { value: c.id, text: c.name }));
+if (customCake) cakeSelect.append(el('option', { value: customCake.id, text: `🎨 ${customCake.name}` }));
+if (cupcakes.length) {
+  cakeSelect.append(el('optgroup', { label: '🧁 Cupcakes' },
+    ...cupcakes.map((c) => el('option', { value: c.id, text: c.vegan ? `${c.name} (vegan)` : c.name }))));
+}
 for (const occ of occasions.filter((o) => o.orderable)) {
   const group = specials.filter((c) => c.occasion === occ.key);
   if (group.length) {
@@ -40,14 +51,75 @@ for (const occ of occasions.filter((o) => o.orderable)) {
 const wanted = new URLSearchParams(location.search).get('cake');
 if (wanted && cakeSelect.querySelector(`option[value="${CSS.escape(wanted)}"]`)) cakeSelect.value = wanted;
 
-// Sizes
+// Sizes: cake sizes, or boxes for cupcakes. Rebuilt when the kind of item changes, keeping the same position.
 const sizesBox = document.getElementById('sizes');
-Object.entries(menu.sizes).forEach(([key, s], i) => {
-  const input = el('input', { type: 'radio', name: 'size', value: key });
-  if (i === 0) input.checked = true;
-  const extra = s.extraCents ? ` (+${money(s.extraCents)})` : '';
-  sizesBox.append(el('label', {}, input, `${s.label}${extra}`));
-});
+function renderSizes() {
+  const cake = cakesById.get(cakeSelect.value);
+  const sizes = sizesOf(cake);
+  const keys = Object.keys(sizes);
+  document.getElementById('size-label').textContent = isCupcake(cake) ? 'Box' : 'Size';
+  const current = form.querySelector('input[name="size"]:checked')?.value;
+  if (current && keys.includes(current)) return; // same kind of item: keep the choice
+  const before = Math.max(0, [...sizesBox.querySelectorAll('input')].findIndex((i) => i.checked));
+  sizesBox.replaceChildren(...keys.map((key, i) => {
+    const s = sizes[key];
+    const input = el('input', { type: 'radio', name: 'size', value: key });
+    if (i === Math.min(before, keys.length - 1)) input.checked = true;
+    const extra = s.extraCents ? ` (+${money(s.extraCents)})` : '';
+    return el('label', {}, input, `${s.label}${extra}`);
+  }));
+}
+
+// "Design your own cake": one set of radio buttons per group (recipe, sponge, flour, filling, topping).
+const designer = document.getElementById('designer');
+const designOptions = menu.designOptions ?? {};
+const designGroups = Object.keys(designOptions);
+const VEGAN_MARKED = ['filling', 'topping']; // every sponge and flour can be made vegan
+document.getElementById('design-groups').replaceChildren(...designGroups.map((group) => {
+  const opt = designOptions[group];
+  return el('div', { class: 'field', 'data-field': `design-${group}` },
+    el('span', { class: 'label', text: opt.label }),
+    el('div', { class: 'choices' }, ...opt.choices.map((c, i) => {
+      const input = el('input', { type: 'radio', name: `design-${group}`, value: c.key });
+      if (i === 0) input.checked = true;
+      const text = [c.label, c.note ? `(${c.note})` : '', c.extraCents ? `+${money(c.extraCents)}` : '']
+        .filter(Boolean).join(' ');
+      return el('label', { class: 'design-choice' }, input, text,
+        c.vegan && VEGAN_MARKED.includes(group) ? el('span', { class: 'vegan-tag', title: 'Vegan', text: '🌱' }) : null);
+    })));
+}));
+
+// A vegan cake can only have vegan fillings and toppings: others are disabled (and swapped out).
+function applyVeganRule() {
+  const vegan = form.querySelector('input[name="design-diet"]:checked')?.value === 'vegan';
+  for (const group of VEGAN_MARKED) {
+    const choices = designOptions[group]?.choices ?? [];
+    const inputs = [...form.querySelectorAll(`input[name="design-${group}"]`)];
+    inputs.forEach((input, i) => { input.disabled = vegan && !choices[i].vegan; });
+    const checked = inputs.find((i) => i.checked);
+    if (checked?.disabled) inputs.find((i) => !i.disabled).checked = true;
+  }
+}
+
+// The design choices as { group: choice }.
+function designChoices() {
+  return Object.fromEntries(designGroups.map((group) => {
+    const key = form.querySelector(`input[name="design-${group}"]:checked`)?.value;
+    return [group, designOptions[group].choices.find((c) => c.key === key)];
+  }));
+}
+
+// Show the designer for "Design your own cake" and hide the message for cupcakes.
+function applyCakeKind() {
+  const cake = cakesById.get(cakeSelect.value);
+  designer.classList.toggle('hidden', !isCustom(cake));
+  document.getElementById('message-field').classList.toggle('hidden', isCupcake(cake));
+  renderSizes();
+  applyVeganRule();
+}
+cakeSelect.addEventListener('change', applyCakeKind);
+form.addEventListener('change', (e) => { if (e.target.name === 'design-diet') applyVeganRule(); });
+applyCakeKind();
 
 // Message, date, delivery
 form.message.maxLength = menu.maxMessageLength;
@@ -83,26 +155,40 @@ document.getElementById('delivery-fee').textContent = `(+${money(menu.deliveryFe
 
 const addressField = document.getElementById('address-field');
 
+// The order as sent to the server: design choices go in "design" (only for "Design your own cake").
 function currentValues() {
-  return Object.fromEntries(new FormData(form));
+  const values = {};
+  for (const [k, v] of new FormData(form)) if (!k.startsWith('design-')) values[k] = v;
+  if (isCustom(cakesById.get(values.cakeId))) {
+    values.design = Object.fromEntries(Object.entries(designChoices()).map(([g, c]) => [g, c?.key]));
+  }
+  return values;
 }
 
 function updateSummary() {
   const v = currentValues();
   const cake = cakesById.get(v.cakeId);
-  const size = menu.sizes[v.size];
+  const size = sizesOf(cake)[v.size];
   const delivery = v.fulfilment === 'delivery';
   addressField.classList.toggle('hidden', !delivery);
 
   const rows = [];
   if (cake) rows.push([cake.name, money(cake.base_price_cents)]);
   if (size) rows.push([size.label, size.extraCents ? money(size.extraCents) : 'included']);
+  let designExtra = 0;
+  if (isCustom(cake)) {
+    for (const [group, c] of Object.entries(designChoices())) {
+      if (!c) continue;
+      designExtra += c.extraCents;
+      rows.push([`${designOptions[group].label}: ${c.label}`, c.extraCents ? money(c.extraCents) : 'included']);
+    }
+  }
   if (delivery) rows.push(['Delivery', money(menu.deliveryFeeCents)]);
 
   const dl = document.getElementById('summary');
   dl.replaceChildren(...rows.flatMap(([k, val]) => [el('dt', { text: k }), el('dd', { text: val })]));
 
-  const total = (cake?.base_price_cents ?? 0) + (size?.extraCents ?? 0) + (delivery ? menu.deliveryFeeCents : 0);
+  const total = (cake?.base_price_cents ?? 0) + (size?.extraCents ?? 0) + designExtra + (delivery ? menu.deliveryFeeCents : 0);
   document.getElementById('total').textContent = cake ? money(total) : '–';
 }
 

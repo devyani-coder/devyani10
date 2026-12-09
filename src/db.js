@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { STARTER_CAKES, SPECIAL_CAKES } from './config.js';
+import { STARTER_CAKES, SPECIAL_CAKES, STARTER_CUPCAKES, CUSTOM_CAKE } from './config.js';
 
 // Pictures we used to ship and have since replaced (the files are gone), each with its replacement.
 // A special still pointing at one of these gets a working picture on startup.
@@ -31,7 +31,9 @@ const SCHEMA = `
     image_url        TEXT,
     recipe           TEXT    NOT NULL DEFAULT '',
     available        INTEGER NOT NULL DEFAULT 1,
-    occasion         TEXT    -- key from OCCASIONS in config.js for special cakes; NULL for the main menu
+    occasion         TEXT,   -- key from OCCASIONS in config.js for special cakes; NULL for the main menu
+    category         TEXT    NOT NULL DEFAULT 'cake' CHECK (category IN ('cake', 'cupcake', 'custom')),
+    vegan            INTEGER NOT NULL DEFAULT 0   -- 1 = shown with a "Vegan" badge
   );
 
   CREATE TABLE IF NOT EXISTS orders (
@@ -50,7 +52,8 @@ const SCHEMA = `
     total_cents    INTEGER NOT NULL,
     status         TEXT    NOT NULL DEFAULT 'new',
     created_at     TEXT    NOT NULL DEFAULT (datetime('now')),
-    customer_id    INTEGER REFERENCES customers(id)
+    customer_id    INTEGER REFERENCES customers(id),
+    design         TEXT    NOT NULL DEFAULT ''  -- for "Design your own cake": the choices, as readable text
   );
 
   CREATE INDEX IF NOT EXISTS orders_needed_on ON orders(needed_on);
@@ -155,6 +158,42 @@ function setUp(db) {
     }
   }
 
+  // Databases made before cupcakes and "Design your own cake" existed: add the columns, and (if the
+  // table already has cakes) the cupcakes and the design-your-own item, once. Same pattern as above.
+  const insertExtras = () => {
+    const nameExists = db.prepare('SELECT 1 FROM cakes WHERE lower(trim(name)) = lower(?)');
+    const insertCupcake = db.prepare(
+      "INSERT INTO cakes (name, description, flavour, base_price_cents, category, vegan) VALUES (?, ?, ?, ?, 'cupcake', ?)",
+    );
+    for (const c of STARTER_CUPCAKES) {
+      if (!nameExists.get(c.name)) insertCupcake.run(c.name, c.description, c.flavour, c.basePriceCents, c.vegan ? 1 : 0);
+    }
+    if (!nameExists.get(CUSTOM_CAKE.name)) {
+      db.prepare("INSERT INTO cakes (name, description, flavour, base_price_cents, category) VALUES (?, ?, ?, ?, 'custom')")
+        .run(CUSTOM_CAKE.name, CUSTOM_CAKE.description, CUSTOM_CAKE.flavour, CUSTOM_CAKE.basePriceCents);
+    }
+  };
+  const cakeColumnsNow = db.prepare('PRAGMA table_info(cakes)').all().map((c) => c.name);
+  const orderColumnsNow = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
+  if (!cakeColumnsNow.includes('category') || !orderColumnsNow.includes('design')) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      // Read again inside the lock, in case another server added them meanwhile.
+      const cols = db.prepare('PRAGMA table_info(cakes)').all().map((c) => c.name);
+      if (!cols.includes('category')) {
+        db.exec("ALTER TABLE cakes ADD COLUMN category TEXT NOT NULL DEFAULT 'cake' CHECK (category IN ('cake', 'cupcake', 'custom'))");
+        db.exec('ALTER TABLE cakes ADD COLUMN vegan INTEGER NOT NULL DEFAULT 0');
+        if (db.prepare('SELECT 1 FROM cakes LIMIT 1').get()) insertExtras();
+      }
+      const ocols = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
+      if (!ocols.includes('design')) db.exec("ALTER TABLE orders ADD COLUMN design TEXT NOT NULL DEFAULT ''");
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
   // Count and seed in one write transaction, so a second server starting on the same file can't
   // see an empty table, wait for the first one's lock and then seed a second copy (DBL-BUG-01).
   db.exec('BEGIN IMMEDIATE');
@@ -168,6 +207,7 @@ function setUp(db) {
         insert.run(c.name, c.description, c.flavour, c.basePriceCents, c.imageUrl, c.recipe);
       }
       for (const c of SPECIAL_CAKES) insertSpecial(c);
+      insertExtras();
     }
     db.exec('COMMIT');
   } catch (err) {

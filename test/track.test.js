@@ -274,7 +274,7 @@ describe('track page over HTTP', () => {
     const body = await res.json();
     assert.deepEqual(Object.keys(body).sort(), ['currency', 'locale', 'order', 'sizes']);
     assert.deepEqual(Object.keys(body.order).sort(), [
-      'address', 'cake_name', 'created_at', 'customer_name', 'fulfilment', 'message',
+      'address', 'cake_name', 'created_at', 'customer_name', 'design', 'fulfilment', 'message', // design added 2026-12-09 ('' for normal cakes)
       'needed_on', 'ref', 'size', 'status', 'total_cents',
     ]);
     const raw = JSON.stringify(body);

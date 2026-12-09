@@ -33,6 +33,8 @@ import {
   DELIVERY_FEE_CENTS,
   CURRENCY,
   LOCALE,
+  STARTER_CUPCAKES,
+  CUSTOM_CAKE,
 } from '../src/config.js';
 import { moneyFormatter, formatDate, el } from '../public/js/common.js';
 
@@ -50,6 +52,9 @@ const idOf = (name) => {
   assert.notEqual(i, -1, name);
   return STARTER_CAKES.length + i + 1;
 };
+// Added after the specials since the cupcakes change: the cupcakes, then "Design your own cake".
+const EXTRA_NAMES = [...STARTER_CUPCAKES.map((c) => c.name), CUSTOM_CAKE.name];
+const EXTRAS = EXTRA_NAMES.length;
 const PLUM = idOf('Christmas Plum Cake'); // christmas
 const YULE = idOf('Chocolate Yule Log'); // christmas
 const SPARKLE = idOf('Midnight Sparkle Cake'); // new-year
@@ -374,7 +379,7 @@ describe('SPC-API /api/menu: main menu vs specials', () => {
       SPECIAL_CAKES.map((c) => [idOf(c.name), c.name, c.occasion, c.basePriceCents]),
     );
     assert.deepEqual(Object.keys(menu.specials[0]).sort(),
-      ['base_price_cents', 'description', 'flavour', 'id', 'image_url', 'name', 'occasion', 'recipe']);
+      ['base_price_cents', 'description', 'flavour', 'id', 'image_url', 'name', 'occasion', 'recipe', 'vegan']);
     assert.equal(menu.specialWindowDays, SPECIAL_WINDOW_DAYS);
   });
 
@@ -590,7 +595,7 @@ describe('SPC-DB new databases', () => {
     const db = openDb(':memory:');
     const col = db.prepare('PRAGMA table_info(cakes)').all().find((c) => c.name === 'occasion');
     assert.deepEqual({ type: col.type, notnull: col.notnull, dflt_value: col.dflt_value }, { type: 'TEXT', notnull: 0, dflt_value: null });
-    assert.deepEqual(cakeRows(db).map((r) => r.occasion), [...STARTER_CAKES.map(() => null), ...SPECIAL_CAKES.map((c) => c.occasion)]);
+    assert.deepEqual(cakeRows(db).map((r) => r.occasion), [...STARTER_CAKES.map(() => null), ...SPECIAL_CAKES.map((c) => c.occasion), ...EXTRA_NAMES.map(() => null)]);
     db.close();
   });
 
@@ -603,7 +608,7 @@ describe('SPC-DB new databases', () => {
     first.close();
     const second = openDb(file);
     const rows = cakeRows(second);
-    assert.equal(rows.length, STARTER_CAKES.length + SPECIAL_CAKES.length);
+    assert.equal(rows.length, STARTER_CAKES.length + SPECIAL_CAKES.length + EXTRAS);
     assert.deepEqual(rows.find((r) => r.id === PLUM), { id: PLUM, name: 'Plum Cake', occasion: 'christmas', available: 0, base_price_cents: 110000 });
     assert.equal(rows.filter((r) => r.name === 'Christmas Plum Cake').length, 0);
     second.close();
@@ -617,7 +622,7 @@ describe('SPC-DB upgrading a database made before special occasions (temp files)
     assert.ok(columnsOf(db).includes('occasion'));
     const rows = cakeRows(db);
     assert.deepEqual(rows.slice(0, STARTER_CAKES.length).map((r) => [r.name, r.occasion]), STARTER_CAKES.map((c) => [c.name, null]));
-    assert.deepEqual(rows.slice(STARTER_CAKES.length).map((r) => [r.id, r.name, r.occasion, r.available]),
+    assert.deepEqual(rows.slice(STARTER_CAKES.length, STARTER_CAKES.length + SPECIAL_CAKES.length).map((r) => [r.id, r.name, r.occasion, r.available]),
       SPECIAL_CAKES.map((c, i) => [STARTER_CAKES.length + i + 1, c.name, c.occasion, 1]));
     assert.deepEqual({ ...db.prepare('SELECT ref, cake_id, total_cents, status FROM orders').get() },
       { ref: 'ref-old', cake_id: 3, total_cents: 125000, status: 'confirmed' });
@@ -638,7 +643,7 @@ describe('SPC-DB upgrading a database made before special occasions (temp files)
     first.prepare("UPDATE cakes SET name = 'Plum Cake', available = 0 WHERE name = 'Christmas Plum Cake'").run();
     first.close();
     const second = openDb(file);
-    assert.equal(cakeRows(second).length, STARTER_CAKES.length + SPECIAL_CAKES.length);
+    assert.equal(cakeRows(second).length, STARTER_CAKES.length + SPECIAL_CAKES.length + EXTRAS);
     assert.equal(cakeRows(second).filter((r) => r.name === 'Christmas Plum Cake').length, 0);
     second.close();
   });
@@ -646,7 +651,7 @@ describe('SPC-DB upgrading a database made before special occasions (temp files)
   test('SPC-DB-E-06 a special whose name the owner already used is skipped; the owner\'s cake stays regular', () => {
     const db = openDb(makePreOccasionDb({ extraNames: ['Chocolate Yule Log'] }));
     const rows = cakeRows(db);
-    assert.equal(rows.length, STARTER_CAKES.length + 1 + SPECIAL_CAKES.length - 1);
+    assert.equal(rows.length, STARTER_CAKES.length + 1 + SPECIAL_CAKES.length - 1 + EXTRAS);
     assert.deepEqual(rows.filter((r) => r.name === 'Chocolate Yule Log').map((r) => [r.id, r.occasion]), [[STARTER_CAKES.length + 1, null]]);
     db.close();
   });
@@ -658,7 +663,7 @@ describe('SPC-DB upgrading a database made before special occasions (temp files)
     const names = cakeRows(db).map((r) => r.name.toLowerCase());
     assert.equal(names.filter((n) => n === 'chocolate yule log').length, 1);
     assert.equal(names.filter((n) => n === 'pumpkin spice cake').length, 1);
-    assert.equal(names.length, STARTER_CAKES.length + 2 + SPECIAL_CAKES.length - 2);
+    assert.equal(names.length, STARTER_CAKES.length + 2 + SPECIAL_CAKES.length - 2 + EXTRAS);
     db.close();
   });
 
@@ -676,7 +681,7 @@ describe('SPC-DB upgrading a database made before special occasions (temp files)
   test('SPC-DB-E-09 a pre-occasion file with an empty cakes table gets the starter cakes, then the specials', () => {
     const db = openDb(makePreOccasionDb({ starters: false }));
     assert.deepEqual(cakeRows(db).map((r) => [r.name, r.occasion]),
-      [...STARTER_CAKES.map((c) => [c.name, null]), ...SPECIAL_CAKES.map((c) => [c.name, c.occasion])]);
+      [...STARTER_CAKES.map((c) => [c.name, null]), ...SPECIAL_CAKES.map((c) => [c.name, c.occasion]), ...EXTRA_NAMES.map((n) => [n, null])]);
     db.close();
   });
 
@@ -695,7 +700,7 @@ describe('SPC-DB upgrading a database made before special occasions (temp files)
     check.close();
 
     const db = openDb(file);
-    assert.equal(cakeRows(db).length, STARTER_CAKES.length + SPECIAL_CAKES.length);
+    assert.equal(cakeRows(db).length, STARTER_CAKES.length + SPECIAL_CAKES.length + EXTRAS);
     db.close();
   });
 });
@@ -731,6 +736,12 @@ class FakeNode {
     return out;
   }
   find(pred) { return this.findAll(pred)[0] ?? null; }
+  // Only what order.js needs for the size radios (renderSizes).
+  querySelectorAll(sel) { assert.equal(sel, 'input'); return this.findAll(byTag('INPUT')); }
+  get classList() {
+    const set = (on, c) => { const s = new Set(this.className.split(' ').filter(Boolean)); if (on) s.add(c); else s.delete(c); this.className = [...s].join(' '); };
+    return { add: (c) => set(true, c), remove: (c) => set(false, c), toggle: (c, on) => set(on, c), contains: (c) => this.className.split(' ').includes(c) };
+  }
 }
 const byClass = (cls) => (n) => n.className.split(' ').includes(cls);
 const byTag = (tag) => (n) => n.tagName === tag;
@@ -904,11 +915,16 @@ describe('SPC-HDR "Special occasions" link in every customer page header', () =>
 // ================================================================ public/index.html banner
 const INDEX_IMPORT = "import { getJson, moneyFormatter, el } from '/js/common.js';";
 async function renderIndex(menu) {
-  const ids = { status: new FakeNode('p'), menu: new FakeNode('div'), footer: new FakeNode('p') };
+  const ids = {
+    status: new FakeNode('p'), menu: new FakeNode('div'), footer: new FakeNode('p'),
+    cupcakes: new FakeNode('div'), 'cupcakes-section': new FakeNode('section'),
+  };
   await runInlineScript('public/index.html', INDEX_IMPORT, ids, async () => menu);
   assert.equal(ids.status.removed, true, `menu failed: ${ids.status.textContent}`);
   return ids;
 }
+// The specials banner(s) placed before the grid (the "Design your own cake" banner is placed there too).
+const specialsBanners = (page) => page.menu.insertedBefore.filter((n) => n.className === 'specials-banner');
 
 describe('SPC-IDX menu page banner and main menu', () => {
   test('SPC-IDX-P-01 the main menu shows only the regular cakes', async () => {
@@ -918,8 +934,8 @@ describe('SPC-IDX menu page banner and main menu', () => {
 
   test('SPC-IDX-P-02 a banner for the first orderable occasion with specials links to its section', async () => {
     const page = await renderIndex(await menuAt(at(2026, 12, 8)));
-    assert.equal(page.menu.insertedBefore.length, 1);
-    const banner = page.menu.insertedBefore[0];
+    assert.equal(specialsBanners(page).length, 1);
+    const banner = specialsBanners(page)[0];
     assert.equal(banner.className, 'specials-banner');
     assert.equal(banner.find(byTag('SPAN')).textContent, '🎄 Christmas specials are here – new cakes for the season.');
     const link = banner.find(byTag('A'));
@@ -928,18 +944,18 @@ describe('SPC-IDX menu page banner and main menu', () => {
 
   test('SPC-IDX-E-03 Christmas specials hidden: the banner points to New Year\'s Eve instead', async () => {
     const page = await renderIndex(await menuAt(at(2026, 12, 8), (db) => db.exec("UPDATE cakes SET available = 0 WHERE occasion = 'christmas'")));
-    assert.equal(page.menu.insertedBefore[0].find(byTag('A')).attributes.href, '/specials.html#new-year');
+    assert.equal(specialsBanners(page)[0].find(byTag('A')).attributes.href, '/specials.html#new-year');
   });
 
   test('SPC-IDX-E-04 Christmas has rolled to next year (24 Dec): banner is New Year\'s Eve', async () => {
     const page = await renderIndex(await menuAt(at(2026, 12, 24)));
-    assert.equal(page.menu.insertedBefore[0].find(byTag('A')).attributes.href, '/specials.html#new-year');
+    assert.equal(specialsBanners(page)[0].find(byTag('A')).attributes.href, '/specials.html#new-year');
   });
 
   test('SPC-IDX-N-05 no orderable occasion has specials: no banner', async () => {
     const page = await renderIndex(await menuAt(at(2026, 12, 8), (db) =>
       db.exec("UPDATE cakes SET available = 0 WHERE occasion IN ('christmas', 'new-year', 'valentines')")));
-    assert.equal(page.menu.insertedBefore.length, 0);
+    assert.equal(specialsBanners(page).length, 0);
     assert.equal(page.menu.children.length, STARTER_CAKES.length);
   });
 
@@ -947,7 +963,7 @@ describe('SPC-IDX menu page banner and main menu', () => {
     const menu = await menuAt(at(2026, 12, 8));
     menu.occasions[0].name = '<b>X</b>';
     const page = await renderIndex(menu);
-    assert.equal(page.menu.insertedBefore[0].find(byTag('STRONG')).textContent, '🎄 <b>X</b> specials are here');
+    assert.equal(specialsBanners(page)[0].find(byTag('STRONG')).textContent, '🎄 <b>X</b> specials are here');
   });
 });
 
@@ -984,8 +1000,15 @@ const clientAddDays = (() => {
 
 /** Runs the order form's set-up code (dropdown, sizes, date limits) with ?cake=<cake>. */
 function runOrderForm(menu, { search = '', neededOn = '' } = {}) {
-  const form = { cakeId: new FakeSelect('select'), message: {}, neededOn: { value: neededOn, min: '', max: '' } };
-  const ids = { sizes: new FakeNode('div'), 'msg-max': new FakeNode('span'), 'date-hint': new FakeNode('span'), 'delivery-fee': new FakeNode('span') };
+  // No radio is ever checked here (these tests are about the cake list and dates; design and sizes are in design.test.js).
+  const form = {
+    cakeId: new FakeSelect('select'), message: {}, neededOn: { value: neededOn, min: '', max: '' },
+    querySelector: () => null, querySelectorAll: () => [], addEventListener() {},
+  };
+  const ids = {
+    sizes: new FakeNode('div'), 'msg-max': new FakeNode('span'), 'date-hint': new FakeNode('span'), 'delivery-fee': new FakeNode('span'),
+    'size-label': new FakeNode('span'), designer: new FakeNode('div'), 'design-groups': new FakeNode('div'), 'message-field': new FakeNode('div'),
+  };
   const prev = globalThis.document;
   globalThis.document = { createElement: (t) => (t === 'select' ? new FakeSelect(t) : new FakeNode(t)), getElementById: (id) => ids[id] ?? null };
   try {
@@ -1002,11 +1025,15 @@ function runOrderForm(menu, { search = '', neededOn = '' } = {}) {
 const limits = (f) => [f.date.min, f.date.max, f.hint.textContent];
 
 describe('SPC-FORM order form cake list and date limits (today = 8 Dec 2026)', () => {
-  test('SPC-FORM-P-01 dropdown: regular cakes, then one group per orderable occasion with specials', async () => {
+  // Updated 2026-12-09: "Design your own cake" and the Cupcakes group now sit between the regular cakes and the specials.
+  test('SPC-FORM-P-01 dropdown: regular cakes, design-your-own, cupcakes, then one group per orderable occasion with specials', async () => {
     const f = runOrderForm(await menuAt(at(2026, 12, 8)));
     const top = f.select.children;
     assert.deepEqual(top.slice(0, STARTER_CAKES.length).map((o) => [o.tagName, o.textContent]), STARTER_CAKES.map((c) => ['OPTION', c.name]));
-    const groups = top.slice(STARTER_CAKES.length);
+    assert.deepEqual([top[STARTER_CAKES.length].tagName, top[STARTER_CAKES.length].textContent], ['OPTION', `🎨 ${CUSTOM_CAKE.name}`]);
+    const cup = top[STARTER_CAKES.length + 1];
+    assert.deepEqual([cup.tagName, cup.attributes.label, cup.children.length], ['OPTGROUP', '🧁 Cupcakes', STARTER_CUPCAKES.length]);
+    const groups = top.slice(STARTER_CAKES.length + 2);
     assert.deepEqual(groups.map((g) => [g.tagName, g.attributes.label, g.children.map((o) => o.textContent)]), [
       ['OPTGROUP', '🎄 Christmas specials', ['Christmas Plum Cake', 'Chocolate Yule Log']],
       ['OPTGROUP', "🎆 New Year's Eve specials", ['Midnight Sparkle Cake']],
@@ -1075,8 +1102,9 @@ describe('SPC-FORM order form cake list and date limits (today = 8 Dec 2026)', (
   });
 
   test('SPC-FORM-E-10 an old /api/menu without specials/occasions still builds the form (regular cakes only)', async () => {
-    const { specials, occasions, ...old } = await menuAt(at(2026, 12, 8));
-    assert.ok(specials && occasions);
+    // An API from before occasions also had no cupcakes or design-your-own item.
+    const { specials, occasions, cupcakes, customCake, designOptions, cupcakeSizes, ...old } = await menuAt(at(2026, 12, 8));
+    assert.ok(specials && occasions && cupcakes && customCake && designOptions && cupcakeSizes);
     const f = runOrderForm(old, { search: `?cake=${PLUM}` });
     assert.equal(f.select.options.length, STARTER_CAKES.length);
     assert.equal(f.select.value, '1');
@@ -1114,7 +1142,7 @@ describe('SPC-ADM owner\'s cakes page badge', () => {
 
   test('SPC-ADM-P-01 specials get "<emoji> <occasion> special"; regular cakes get no badge', async () => {
     const rows = await renderRows();
-    assert.equal(rows.length, STARTER_CAKES.length + SPECIAL_CAKES.length);
+    assert.equal(rows.length, STARTER_CAKES.length + SPECIAL_CAKES.length + EXTRAS);
     assert.equal(rows.slice(0, STARTER_CAKES.length).some(badgeOf), false);
     const plum = badgeOf(rows[PLUM - 1]);
     assert.deepEqual([plum.className, plum.textContent], ['badge special', '🎄 Christmas special']);

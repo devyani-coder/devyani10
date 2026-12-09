@@ -103,6 +103,7 @@ describe('validateOrder: happy path', () => {
       email: 'ada@example.com',
       phone: '+1 (555) 123-4567',
       notes: 'No nuts please',
+      design: '', // only "Design your own cake" orders have a design (2026-12-09)
       totalCents: 3200 + SIZES['8in'].extraCents,
     });
   });

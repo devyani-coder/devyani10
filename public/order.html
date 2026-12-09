@@ -4,12 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cake Shop – Place an order</title>
+  <link rel="icon" type="image/png" href="/images/logo-mark.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,600&text=CakeShop%20&display=swap">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="site-header">
     <div class="inner">
-      <a class="logo" href="/">🎂 Cake <span>Shop</span></a>
+      <a class="logo" href="/"><img class="logo-mark" src="/images/logo-mark.png" alt="" width="40" height="40"><span class="logo-text">Cake <span>Shop</span></span></a>
       <a class="button small" id="account-link" href="/login.html">Log in</a>
       <nav class="site-nav" aria-label="Main">
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Open menu">
@@ -41,10 +45,15 @@
             <select id="cakeId" name="cakeId" required></select>
           </div>
           <div class="field" data-field="size">
-            <span class="label">Size</span>
+            <span class="label" id="size-label">Size</span>
             <div id="sizes" class="choices"></div>
           </div>
-          <div class="field" data-field="message">
+          <div id="designer" class="designer hidden">
+            <h3>Design your cake</h3>
+            <p class="hint">Every sponge and flour can be made vegan. 🌱 marks the fillings and toppings that can go in a vegan cake.</p>
+            <div id="design-groups"></div>
+          </div>
+          <div class="field" data-field="message" id="message-field">
             <label for="message">Message on the cake <span class="hint">(optional, <span id="msg-max"></span> characters max)</span></label>
             <input type="text" id="message" name="message" placeholder="Happy Birthday Sam!">
           </div>

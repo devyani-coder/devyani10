@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Cake Shop – Manage cakes</title>
+  <link rel="icon" type="image/png" href="/images/logo-mark.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,600&text=CakeShop%20&display=swap">
   <link rel="stylesheet" href="/styles.css">
   <style>
     main { max-width: 1200px; }
@@ -29,6 +33,7 @@
     .badge.on { background: #e3f3ea; color: var(--ok); }
     .badge.off { background: #f1e6e3; color: var(--muted); }
     .badge.special { background: #fbe8d3; color: var(--accent-dark); margin-left: 6px; }
+    .badge.vegan { background: #e6f4ea; color: #1e6b3a; margin-left: 6px; }
     tr.unavailable td:not(:last-child) { opacity: 0.6; }
     .flash { color: var(--ok); margin: 0 0 12px; }
     .counter { float: right; }
@@ -37,7 +42,7 @@
 <body>
   <header class="site-header">
     <div class="inner">
-      <a class="logo" href="/">🎂 Cake <span>Shop</span></a>
+      <a class="logo" href="/"><img class="logo-mark" src="/images/logo-mark.png" alt="" width="40" height="40"><span class="logo-text">Cake <span>Shop</span></span></a>
       <nav class="admin-nav"><a href="/admin">Orders</a><a href="/admin/cakes" aria-current="page">Cakes</a><a href="/admin/customers">Customers</a><a href="/admin/reviews">Reviews</a></nav>
     </div>
   </header>
@@ -71,6 +76,16 @@
         <div class="field" data-field="basePriceCents">
           <label for="price">Price for 6" <span class="hint">(bigger sizes add their extra on top)</span></label>
           <div class="price-input">₹ <input type="text" inputmode="decimal" id="price" name="price" placeholder="850" required></div>
+        </div>
+        <div class="field" data-field="category">
+          <label for="category">Type</label>
+          <select id="category" name="category">
+            <option value="cake">Cake (sold by size)</option>
+            <option value="cupcake">Cupcakes (sold by the box of 6 or 12; price is for 6)</option>
+          </select>
+        </div>
+        <div class="field" data-field="vegan">
+          <label class="row"><input type="checkbox" id="vegan" name="vegan"> Vegan (no eggs or dairy; shows a 🌱 Vegan badge)</label>
         </div>
         <div class="field" data-field="available">
           <label class="row"><input type="checkbox" id="available" name="available" checked> Show on the menu (available to order)</label>
@@ -149,6 +164,9 @@
             c.occasion ? el('span', { class: 'badge special', text: occasionByKey.has(c.occasion)
               ? `${occasionByKey.get(c.occasion).emoji} ${occasionByKey.get(c.occasion).name} special`
               : 'Special' }) : null,
+            c.category === 'cupcake' ? el('span', { class: 'badge special', text: '🧁 Cupcakes' }) : null,
+            c.category === 'custom' ? el('span', { class: 'badge special', text: '🎨 Design your own' }) : null,
+            c.vegan ? el('span', { class: 'badge vegan', text: '🌱 Vegan' }) : null,
             el('br'), el('span', { class: 'sub', text: `${c.flavour} · ${c.description}` })),
           el('td', { text: money(c.base_price_cents) }),
           el('td', {}, el('span', { class: `badge ${c.available ? 'on' : 'off'}`, text: c.available ? 'On menu' : 'Hidden' })),
@@ -162,6 +180,8 @@
       return {
         name: c.name, description: c.description, flavour: c.flavour, recipe: c.recipe,
         basePriceCents: c.base_price_cents, available: c.available,
+        // "Design your own cake" keeps its own type on the server; the form only offers cake or cupcakes.
+        category: c.category === 'cupcake' ? 'cupcake' : 'cake', vegan: c.vegan,
       };
     }
 
@@ -193,6 +213,10 @@
       form.recipe.value = c.recipe;
       form.price.value = c.base_price_cents % 100 ? (c.base_price_cents / 100).toFixed(2) : String(c.base_price_cents / 100);
       form.available.checked = c.available;
+      form.category.value = c.category === 'cupcake' ? 'cupcake' : 'cake';
+      // The design-your-own item and special-occasion cakes keep their type (the server keeps it too).
+      form.category.disabled = c.category === 'custom' || !!c.occasion;
+      form.vegan.checked = c.vegan;
       document.getElementById('form-title').textContent = `Edit “${c.name}”`;
       saveBtn.textContent = 'Save changes';
       cancelBtn.classList.remove('hidden');
@@ -207,6 +231,7 @@
       editingId = null;
       form.reset();
       form.available.checked = true;
+      form.category.disabled = false;
       document.getElementById('form-title').textContent = 'Add a cake';
       saveBtn.textContent = 'Add cake';
       cancelBtn.classList.add('hidden');
@@ -254,6 +279,8 @@
         recipe: form.recipe.value,
         basePriceCents: rupeesToPaise(form.price.value),
         available: form.available.checked,
+        category: form.category.value,
+        vegan: form.vegan.checked,
       };
       // An unreadable price is sent as null so the server still reports every other invalid field.
       const badPrice = Number.isNaN(body.basePriceCents);

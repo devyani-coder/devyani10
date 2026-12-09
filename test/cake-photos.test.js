@@ -190,7 +190,10 @@ describe('PH-PG the menu and specials pages use these rules', () => {
   }
 
   test('PH-E-03 a cake without a photo shows its placeholder in the same box (🎂 on the menu, the occasion emoji on specials)', () => {
-    assert.match(PAGES.menu, /else photo\.textContent = '🎂';/);
+    // Since 2026-12-09 one card() builds cakes and cupcakes: 🎂 for cakes, 🧁 for cupcakes.
+    assert.match(PAGES.menu, /else photo\.textContent = emoji;/);
+    assert.match(PAGES.menu, /card\(cake, \{ emoji: '🎂'/);
+    assert.match(PAGES.menu, /card\(c, \{ emoji: '🧁'/);
     assert.match(PAGES.specials, /else photo\.textContent = occ\.emoji;/);
   });
 });

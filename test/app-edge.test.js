@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { openDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
-import { STARTER_CAKES, SPECIAL_CAKES, SIZES, DELIVERY_FEE_CENTS, MAX_MESSAGE_LENGTH } from '../src/config.js';
+import { STARTER_CAKES, SPECIAL_CAKES, STARTER_CUPCAKES, SIZES, DELIVERY_FEE_CENTS, MAX_MESSAGE_LENGTH } from '../src/config.js';
 
 const PASSWORD = 'edge-test-secret';
 // Local-time constructor so localDate(now()) is '2026-12-04' in every timezone.
@@ -89,7 +89,7 @@ afterEach(async () => {
 
 const orderCount = () => srv.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n;
 // Every new database seeds the starter cakes, then the special-occasion cakes (ids continue).
-const SEEDED_CAKES = STARTER_CAKES.length + SPECIAL_CAKES.length;
+const SEEDED_CAKES = STARTER_CAKES.length + SPECIAL_CAKES.length + STARTER_CUPCAKES.length + 1; // + cupcakes + "Design your own cake"
 const cakeCount = () => srv.db.prepare('SELECT COUNT(*) AS n FROM cakes').get().n;
 const statusOf = (id) => srv.db.prepare('SELECT status FROM orders WHERE id = ?').get(id).status;
 async function placeOrder(overrides) {

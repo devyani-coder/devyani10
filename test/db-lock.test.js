@@ -12,12 +12,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openDb } from '../src/db.js';
-import { STARTER_CAKES, SPECIAL_CAKES } from '../src/config.js';
+import { STARTER_CAKES, SPECIAL_CAKES, STARTER_CUPCAKES } from '../src/config.js';
 
 const BUSY_TIMEOUT_MS = 5000; // the value in src/db.js
 const SQLITE_BUSY = 5;
 const CHILD_TIMEOUT_MS = 20000;
-const SEEDED = STARTER_CAKES.length + SPECIAL_CAKES.length;
+const SEEDED = STARTER_CAKES.length + SPECIAL_CAKES.length + STARTER_CUPCAKES.length + 1; // + cupcakes + "Design your own cake"
 
 const dirs = [];
 afterEach(() => { while (dirs.length) rmSync(dirs.pop(), { recursive: true, force: true }); });

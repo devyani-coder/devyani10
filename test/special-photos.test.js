@@ -129,9 +129,9 @@ describe('SPH-CFG config and files', () => {
     assert.equal(new Set(contents).size, urls.length);
   });
 
-  test('SPH-CFG-E-04 public/images has no stray files: each is a cake picture or the background pattern', () => {
+  test('SPH-CFG-E-04 public/images has no stray files: each is a cake picture, the background pattern or the logo mark', () => {
     const files = readdirSync(fileUrl('public/images')).sort();
-    const expected = [...STARTER_CAKES, ...SPECIAL_CAKES].map((c) => nameOf(c.imageUrl)).concat('pattern.svg').sort();
+    const expected = [...STARTER_CAKES, ...SPECIAL_CAKES].map((c) => nameOf(c.imageUrl)).concat('pattern.svg', 'logo-mark.png').sort();
     assert.deepEqual(files, expected);
   });
 

@@ -5,6 +5,7 @@ import { createApp } from '../src/app.js';
 import { addDays } from '../src/orders.js';
 import {
   SIZES,
+  ALL_SIZES,
   DELIVERY_FEE_CENTS,
   MIN_LEAD_DAYS,
   MAX_LEAD_DAYS,
@@ -219,7 +220,7 @@ describe('GET /api/orders/:ref', () => {
     assert.equal(Object.hasOwn(body.order, 'email'), false);
     assert.equal(Object.hasOwn(body.order, 'phone'), false);
     assert.equal(Object.hasOwn(body.order, 'id'), false);
-    assert.deepEqual(body.sizes, SIZES);
+    assert.deepEqual(body.sizes, ALL_SIZES); // cake sizes and cupcake boxes (2026-12-09), so any order's size has a label
   });
 
   test('returns 404 JSON for an unknown ref', async () => {

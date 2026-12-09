@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Cake Shop – Orders</title>
+  <link rel="icon" type="image/png" href="/images/logo-mark.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,600&text=CakeShop%20&display=swap">
   <link rel="stylesheet" href="/styles.css">
   <style>
     main { max-width: 1200px; }
@@ -27,7 +31,7 @@
 </head>
 <body>
   <header class="site-header">
-    <div class="inner"><a class="logo" href="/">🎂 Cake <span>Shop</span></a><nav class="admin-nav"><a href="/admin" aria-current="page">Orders</a><a href="/admin/cakes">Cakes</a><a href="/admin/customers">Customers</a><a href="/admin/reviews">Reviews</a></nav></div>
+    <div class="inner"><a class="logo" href="/"><img class="logo-mark" src="/images/logo-mark.png" alt="" width="40" height="40"><span class="logo-text">Cake <span>Shop</span></span></a><nav class="admin-nav"><a href="/admin" aria-current="page">Orders</a><a href="/admin/cakes">Cakes</a><a href="/admin/customers">Customers</a><a href="/admin/reviews">Reviews</a></nav></div>
   </header>
 
   <main>
@@ -137,6 +141,7 @@
           [o.cake_name],
           [data.sizes[o.size]?.label ?? o.size, 'sub'],
           o.message && [`“${o.message}”`, 'sub'],
+          o.design && [`Design: ${o.design}`, 'sub'],
         )),
         el('td', {}, lines([o.customer_name], [o.email, 'sub'], [o.phone, 'sub'])),
         el('td', {}, lines(

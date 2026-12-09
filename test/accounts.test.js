@@ -668,7 +668,8 @@ describe('ACC-D database', () => {
   test('ACC-D-P-02 an old database file gets orders.customer_id and the new tables; its orders are kept as guest orders', () => {
     const file = makeOld(true);
     const db = openDb(file);
-    assert.equal(columns(db, 'orders').at(-1), 'customer_id');
+    // design (2026-12-09) is added after customer_id by the next upgrade.
+    assert.deepEqual(columns(db, 'orders').slice(-2), ['customer_id', 'design']);
     assert.deepEqual({ ...db.prepare('SELECT ref, customer_name, total_cents, status, customer_id FROM orders').get() },
       { ref: 'old-ref', customer_name: 'Old Customer', total_cents: 125000, status: 'confirmed', customer_id: null });
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM customers').get().n, 0);

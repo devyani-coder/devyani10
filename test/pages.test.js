@@ -97,11 +97,12 @@ describe('UI-P-03 the order form computes the same date limits as the server', (
 });
 
 describe('UI-P-04 the live price preview uses the server formula', () => {
-  test('order.js totals base + size extra + delivery fee, from /api/menu values', () => {
+  // Updated 2026-12-09: design extras are added too (the real totals are checked in design.test.js).
+  test('order.js totals base + size extra + design extras + delivery fee, from /api/menu values', () => {
     const src = read('public/js/order.js');
     assert.match(
       src,
-      /const total = \(cake\?\.base_price_cents \?\? 0\) \+ \(size\?\.extraCents \?\? 0\) \+ \(delivery \? menu\.deliveryFeeCents : 0\);/,
+      /const total = \(cake\?\.base_price_cents \?\? 0\) \+ \(size\?\.extraCents \?\? 0\) \+ designExtra \+ \(delivery \? menu\.deliveryFeeCents : 0\);/,
     );
   });
 });

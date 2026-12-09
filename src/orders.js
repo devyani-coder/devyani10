@@ -1,11 +1,13 @@
 import {
   SIZES,
+  CUPCAKE_SIZES,
   DELIVERY_FEE_CENTS,
   MIN_LEAD_DAYS,
   MAX_LEAD_DAYS,
   MAX_MESSAGE_LENGTH,
 } from './config.js';
 import { specialDateError } from './occasions.js';
+import { validateDesign } from './design.js';
 
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 
@@ -31,13 +33,21 @@ function isRealDate(dateStr) {
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
 }
 
-export function priceCents({ basePriceCents, size, fulfilment }) {
-  return basePriceCents + SIZES[size].extraCents + (fulfilment === 'delivery' ? DELIVERY_FEE_CENTS : 0);
+/** Sizes a cake can be ordered in: boxes for cupcakes, cake sizes for everything else. */
+export function sizesFor(cake) {
+  return cake?.category === 'cupcake' ? CUPCAKE_SIZES : SIZES;
+}
+
+export function priceCents({ basePriceCents, size, fulfilment, category = 'cake', designExtraCents = 0 }) {
+  return basePriceCents + sizesFor({ category })[size].extraCents + designExtraCents
+    + (fulfilment === 'delivery' ? DELIVERY_FEE_CENTS : 0);
 }
 
 /**
  * Checks an order submitted by a customer.
- * `findCake(id)` returns { id, base_price_cents, available } or undefined.
+ * `findCake(id)` returns { id, base_price_cents, available, occasion, category } or undefined.
+ * Cupcakes are ordered by the box (CUPCAKE_SIZES) and have no message; "Design your own cake"
+ * (category 'custom') needs `design` choices (see src/design.js), which add to the price.
  * Returns { errors } (field -> message) or { order } ready to save.
  */
 export function validateOrder(input, { findCake, today }) {
@@ -51,9 +61,20 @@ export function validateOrder(input, { findCake, today }) {
   if (!cake || !cake.available) errors.cakeId = 'Please choose a cake from the menu.';
 
   const size = str(body.size);
-  if (!Object.hasOwn(SIZES, size)) errors.size = 'Please choose a size.';
+  if (!Object.hasOwn(sizesFor(cake), size)) {
+    errors.size = cake?.category === 'cupcake' ? 'Please choose a box size.' : 'Please choose a size.';
+  }
 
-  const message = str(body.message);
+  // Only "Design your own cake" takes design choices; anything sent for other cakes is ignored.
+  let design = null;
+  if (cake?.available && cake.category === 'custom') {
+    const result = validateDesign(body.design);
+    if (result.errors) Object.assign(errors, result.errors);
+    else design = result.design;
+  }
+
+  // Cupcakes have no message on top.
+  const message = cake?.category === 'cupcake' ? '' : str(body.message);
   if (message.length > MAX_MESSAGE_LENGTH) {
     errors.message = `Cake message can be at most ${MAX_MESSAGE_LENGTH} characters.`;
   }
@@ -115,7 +136,11 @@ export function validateOrder(input, { findCake, today }) {
       email,
       phone,
       notes,
-      totalCents: priceCents({ basePriceCents: cake.base_price_cents, size, fulfilment }),
+      design: design ? design.summary : '',
+      totalCents: priceCents({
+        basePriceCents: cake.base_price_cents, size, fulfilment,
+        category: cake.category, designExtraCents: design ? design.extraCents : 0,
+      }),
     },
   };
 }

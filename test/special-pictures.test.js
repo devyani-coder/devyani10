@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openDb, RETIRED_PICTURES, RETIRED_PICTURE_REPLACEMENTS } from '../src/db.js';
 import { createApp } from '../src/app.js';
-import { STARTER_CAKES, SPECIAL_CAKES } from '../src/config.js';
+import { STARTER_CAKES, SPECIAL_CAKES, STARTER_CUPCAKES } from '../src/config.js';
 
 const PASSWORD = 'test-secret';
 const NOW = new Date(2026, 11, 8, 12, 0, 0);
@@ -120,8 +120,9 @@ describe('SPIC-DB seeding a new database', () => {
   test('SPIC-DB-P-01 a new in-memory database gives all nine specials their photo', () => {
     const db = openDb(':memory:');
     assert.deepEqual(specialPictures(db), expectedSpecials());
+    // Regular cakes keep their photos; the cupcakes and "Design your own cake" have none yet.
     assert.deepEqual(pictures(db).filter((r) => r.occasion === null).map((r) => [r.name, r.image_url]),
-      STARTER_CAKES.map((c) => [c.name, c.imageUrl]));
+      [...STARTER_CAKES.map((c) => [c.name, c.imageUrl]), ...STARTER_CUPCAKES.map((c) => [c.name, null]), ['Design your own cake', null]]);
     db.close();
   });
 
@@ -135,7 +136,7 @@ describe('SPIC-DB seeding a new database', () => {
       assert.deepEqual(pictures(again), before);
       again.close();
     }
-    assert.equal(before.length, STARTER_CAKES.length + SPECIAL_CAKES.length);
+    assert.equal(before.length, STARTER_CAKES.length + SPECIAL_CAKES.length + STARTER_CUPCAKES.length + 1); // + cupcakes + "Design your own cake"
   });
 });
 
@@ -542,7 +543,7 @@ describe('SPIC-RET retired pictures are replaced on startup (temp files)', () =>
     owner.close();
     const last = openDb(file);
     assert.equal(urlOf(last, PLUM_NAME), '/images/my-plum.jpeg');
-    assert.equal(last.prepare('SELECT COUNT(*) AS n FROM cakes').get().n, STARTER_CAKES.length + SPECIAL_CAKES.length);
+    assert.equal(last.prepare('SELECT COUNT(*) AS n FROM cakes').get().n, STARTER_CAKES.length + SPECIAL_CAKES.length + STARTER_CUPCAKES.length + 1);
     last.close();
   });
 

@@ -11,7 +11,7 @@ Keep it small and simple. Avoid adding features that weren't asked for.
 All limits and prices below come from `src/config.js`; change them there, not in page code.
 
 ### 0. Header and hamburger menu (customer pages)
-- Every customer page (menu, specials, order, confirmation, track, login, about, contact, reviews, faq, privacy, terms, refunds) has the same sticky header: logo on the left, then the "Log in" button (or "Hi, <name>" + "Log out"; not on the login page) and a ☰ menu button.
+- Every customer page (menu, specials, order, confirmation, track, login, about, contact, reviews, faq, privacy, terms, refunds) has the same sticky header: logo on the left (the owner's cake badge `public/images/logo-mark.png`, a round 96×96 crop of the cake drawing in `cake logo.jpeg` in the project root, plus "Cake Shop" in Playfair Display italic, loaded from Google Fonts with only those letters and a Georgia fallback; the badge is also the browser-tab icon; admin pages use the same logo), then the "Log in" button (or "Hi, <name>" + "Log out"; not on the login page) and a ☰ menu button.
 - The ☰ button opens a panel with **Our cakes** (`/`), **Special occasions**, **Track my order**, **About us** and **Contact us**; the current page's link has `aria-current="page"`. The bars turn into an ✕ while open. Escape, a click outside, tabbing out or choosing a link closes it (`public/js/nav.js`).
 - Under 480px wide the greeting is hidden (Log out stays) and the panel spans the screen under the header.
 - When adding a customer page, copy the header and footer markup from an existing page and load `/js/nav.js`, `/js/account.js` and `/js/footer.js`.
@@ -46,6 +46,15 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - Databases created before recipes existed get the `recipe` column once on startup, and the starter cakes (matched by name) get their photo and recipe at that moment only (`src/db.js`).
 - "Order this cake" opens `/order.html?cake=<id>` with that cake preselected.
 - A banner above the cakes points to the next occasion whose specials can be ordered now (`/specials.html#<key>`).
+
+### 1b. Design your own cake, vegan options and cupcakes
+- **Design your own cake:** a cake row with `category = 'custom'` (seeded from `CUSTOM_CAKE`, ₹700 for 6"). The menu shows it as a banner above the cakes ("Start designing"). On the order form a "Design your cake" section offers one choice per group in `DESIGN_OPTIONS` (`src/config.js`): **Recipe** (regular, eggless, vegan), **Sponge**, **Flour** (regular, whole wheat, ragi, oat, almond "contains nuts"), **Filling**, **Topping**. Each choice has `extraCents` (added to the price, shown live in the summary) and `vegan`.
+- **Vegan rule:** a vegan cake may only use fillings and toppings with `vegan: true` (every sponge and flour can be made vegan). Checked on the server (`validateDesign` in `src/design.js`, errors on `design-<group>`); the form disables and swaps the others and marks vegan ones with 🌱. Notes like "contains nuts" are shown with the choice and kept in the saved design.
+- The order stores the design as readable text in `orders.design` (e.g. "Vegan (no eggs or dairy) · Chocolate sponge · Ragi (finger millet) flour · Strawberry compote filling · Fresh fruit topping"), shown on confirmation, track and the owner's orders page. Price = base + size + design extras + delivery, all on the server.
+- **Vegan products:** `cakes.vegan = 1` shows a "🌱 Vegan" badge on the menu; the owner sets it with the Vegan tick box on `/admin/cakes`. An edit that leaves out `category` or `vegan` keeps the saved values; specials and the design-your-own item keep their type.
+- **Cupcakes:** cakes with `category = 'cupcake'`, shown in a "Cupcakes" section under the cakes, seeded from `STARTER_CUPCAKES` (4, one vegan). They are ordered by the box (`CUPCAKE_SIZES`: box of 6 = the price, box of 12 +₹400) and have no message. The owner can add more with Type "Cupcakes" on `/admin/cakes`.
+- Older databases get `cakes.category`, `cakes.vegan` and `orders.design` once on startup, plus the cupcakes and the design-your-own item if they already have cakes.
+- Prices and choices are starting values set by Claude, not the shop's confirmed prices; change them in `src/config.js`.
 
 ### 1a. Special occasions (`/specials.html`)
 - Reached from the "Special occasions" link in the header menu.
@@ -113,8 +122,7 @@ All limits and prices below come from `src/config.js`; change them there, not in
 
 ## Planned features (not built yet; confirm with the user before building)
 - **Photo upload for new cakes:** the starter cakes have photos; cakes added on `/admin/cakes` still show the 🎂 placeholder. Upload or choose a photo there and set `image_url`.
-- **Flavour choice per order:** pick a sponge flavour separate from the cake design, if the shop offers it.
-- **Eggless option:** checkbox on the order form, optional extra charge set in `config.js`; shown on confirmation and admin.
+- **Eggless/vegan for menu cakes:** today eggless and vegan can only be chosen for "Design your own cake".
 - **Daily order limit:** block dates that already have N open orders (N in `config.js`); the form shows the date as full.
 - **Closed days:** list of dates/weekdays the shop is closed; those dates can't be chosen.
 - **Order emails:** email the owner on each new order and the customer on status change (needs an email provider; secrets in `.env`).
@@ -142,6 +150,7 @@ All limits and prices below come from `src/config.js`; change them there, not in
 - `src/customers.js`: customer account rules and password hashing
 - `src/occasions.js`: special occasion dates (next occurrence, order window) and the special-cake date rule
 - `src/reviews.js`: review validation and its limits/statuses
+- `src/design.js`: "Design your own cake" choices: validation, vegan rule, price extras and the saved summary
 - `src/app.js`: `createApp({ db, adminPassword, now })`, all routes
 - `public/`: customer pages: `index.html` (menu), `order.html` + `js/order.js`, `confirmation.html`, `track.html` (order status lookup), `specials.html` (special occasions), `about.html` and `contact.html` (About us, Contact us), `reviews.html`, `faq.html`, `privacy.html`, `terms.html`, `refunds.html`, `login.html` + `js/login.js` (customer login and sign-up), `js/account.js` (header Log in button), `js/nav.js` (header hamburger menu), `js/footer.js` (site footer details); `images/` holds the cake photos
 - `views/admin.html`: owner's orders page, served only at `/admin` behind HTTP Basic auth

@@ -12,7 +12,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { openDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { validateCake, CAKE_LIMITS } from '../src/cakes.js';
-import { STARTER_CAKES, SPECIAL_CAKES } from '../src/config.js';
+import { STARTER_CAKES, SPECIAL_CAKES, STARTER_CUPCAKES, CUSTOM_CAKE } from '../src/config.js';
 import { moneyFormatter, el } from '../public/js/common.js';
 
 const PASSWORD = 'test-secret';
@@ -93,7 +93,7 @@ describe('REC-P validateCake accepts recipes', () => {
   test('REC-P-01 a multi-line recipe is kept exactly, line breaks included', () => {
     const recipe = ['Ingredients: 2 mangoes, 200 g flour.', '1. Mix.', '2. Bake at 180°C for 30–35 minutes.'].join('\n');
     assert.deepEqual(recipeOf(recipe), {
-      cake: { ...validInput(), recipe, name: 'Mango Delight' },
+      cake: { ...validInput(), recipe, name: 'Mango Delight', category: 'cake', vegan: false }, // category/vegan default since 2026-12-09
     });
   });
 
@@ -254,7 +254,7 @@ describe('recipe routes', () => {
     );
     assert.deepEqual(
       Object.keys(cakes[0]).sort(),
-      ['base_price_cents', 'description', 'flavour', 'id', 'image_url', 'name', 'recipe'],
+      ['base_price_cents', 'description', 'flavour', 'id', 'image_url', 'name', 'recipe', 'vegan'], // vegan added 2026-12-09
     );
   });
 
@@ -267,6 +267,8 @@ describe('recipe routes', () => {
         ...STARTER_CAKES.map((c, i) => [i + 1, c.imageUrl, c.recipe]),
         // Special cakes are seeded without a recipe; only those with an imageUrl in config get a picture.
         ...SPECIAL_CAKES.map((c, i) => [STARTER_CAKES.length + i + 1, c.imageUrl ?? null, '']),
+        // Cupcakes and "Design your own cake" (2026-12-09): no photo or recipe yet.
+        ...[...STARTER_CUPCAKES, CUSTOM_CAKE].map((c, i) => [STARTER_CAKES.length + SPECIAL_CAKES.length + i + 1, null, '']),
       ],
     );
   });
@@ -510,10 +512,11 @@ describe('MIG an old database without the recipe column', () => {
         { ref: 'ref-b', cake_id: 7, total_cents: 97500, status: 'new' },
       ],
     );
-    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM cakes').get().n, STARTER_CAKES.length + 1 + SPECIAL_CAKES.length);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM cakes').get().n, STARTER_CAKES.length + 1 + SPECIAL_CAKES.length + STARTER_CUPCAKES.length + 1);
     assert.deepEqual(
       rows(db).map((c) => c.base_price_cents),
-      [...STARTER_CAKES.map((c) => c.basePriceCents), 87500, ...SPECIAL_CAKES.map((c) => c.basePriceCents)],
+      [...STARTER_CAKES.map((c) => c.basePriceCents), 87500, ...SPECIAL_CAKES.map((c) => c.basePriceCents),
+        ...STARTER_CUPCAKES.map((c) => c.basePriceCents), CUSTOM_CAKE.basePriceCents],
     );
     db.close();
   });
@@ -610,7 +613,8 @@ describe('MIG an old database without the recipe column', () => {
     const db = openDb(makeOldDb({ cakes: false }));
     assert.deepEqual(
       rows(db).map((r) => [r.name, r.image_url, r.recipe]),
-      [...STARTER_CAKES.map((c) => [c.name, c.imageUrl, c.recipe]), ...SPECIAL_CAKES.map((c) => [c.name, c.imageUrl ?? null, ''])],
+      [...STARTER_CAKES.map((c) => [c.name, c.imageUrl, c.recipe]), ...SPECIAL_CAKES.map((c) => [c.name, c.imageUrl ?? null, '']),
+        ...[...STARTER_CUPCAKES, CUSTOM_CAKE].map((c) => [c.name, null, ''])],
     );
     db.close();
   });
@@ -710,6 +714,13 @@ class FakeNode {
   remove() {
     this.removed = true;
   }
+  replaceChildren(...nodes) {
+    this.children = [];
+    this.append(...nodes);
+  }
+  get classList() {
+    return { remove: (c) => { this.className = this.className.split(' ').filter((x) => x && x !== c).join(' '); } };
+  }
   before(...nodes) {
     this.inserted = (this.inserted ?? []).concat(nodes); // the specials banner is placed before the grid
   }
@@ -730,7 +741,8 @@ async function renderMenu(base) {
   const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
   const importLine = "import { getJson, moneyFormatter, el } from '/js/common.js';";
   assert.ok(script.includes(importLine), 'menu script import line changed');
-  const ids = { status: new FakeNode('p'), menu: new FakeNode('div'), footer: new FakeNode('p') };
+  // cupcakes/cupcakes-section: the Cupcakes section added 2026-12-09 (only the cakes grid is checked here).
+  const ids = { status: new FakeNode('p'), menu: new FakeNode('div'), footer: new FakeNode('p'), cupcakes: new FakeNode('div'), 'cupcakes-section': new FakeNode('section') };
   const prev = globalThis.document;
   globalThis.document = { createElement: (t) => new FakeNode(t), getElementById: (id) => ids[id] };
   try {

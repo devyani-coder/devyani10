@@ -71,6 +71,12 @@ export function validateCake(input, { nameTaken = () => false } = {}) {
 
   if (typeof body.available !== 'boolean') errors.available = 'Please choose whether the cake is available.';
 
+  // Optional, so older clients still work: a cake unless "cupcake" is chosen, and not vegan unless ticked.
+  const category = body.category === undefined ? 'cake' : body.category;
+  if (category !== 'cake' && category !== 'cupcake') errors.category = 'Please choose cake or cupcake.';
+  const vegan = body.vegan === undefined ? false : body.vegan;
+  if (typeof vegan !== 'boolean') errors.vegan = 'Please choose whether it is vegan.';
+
   if (Object.keys(errors).length) return { errors };
-  return { cake: { name, description, flavour, recipe, basePriceCents, available: body.available } };
+  return { cake: { name, description, flavour, recipe, basePriceCents, available: body.available, category, vegan } };
 }

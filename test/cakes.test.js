@@ -48,6 +48,8 @@ describe('validateCake: valid input', () => {
         recipe: '',
         basePriceCents: 87500,
         available: true,
+        category: 'cake', // defaults when not sent (2026-12-09)
+        vegan: false,
       },
     });
   });
@@ -67,7 +69,7 @@ describe('validateCake: valid input', () => {
 
   test('drops unknown fields such as id, image_url or order_count', () => {
     const { cake } = validateCake(validInput({ id: 99, image_url: 'x.png', order_count: 5 }));
-    assert.deepEqual(Object.keys(cake).sort(), ['available', 'basePriceCents', 'description', 'flavour', 'name', 'recipe']);
+    assert.deepEqual(Object.keys(cake).sort(), ['available', 'basePriceCents', 'category', 'description', 'flavour', 'name', 'recipe', 'vegan']);
   });
 
   test('keeps unicode text as-is', () => {

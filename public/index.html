@@ -4,12 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cake Shop – Menu</title>
+  <link rel="icon" type="image/png" href="/images/logo-mark.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,600&text=CakeShop%20&display=swap">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="site-header">
     <div class="inner">
-      <a class="logo" href="/">🎂 Cake <span>Shop</span></a>
+      <a class="logo" href="/"><img class="logo-mark" src="/images/logo-mark.png" alt="" width="40" height="40"><span class="logo-text">Cake <span>Shop</span></span></a>
       <a class="button small" id="account-link" href="/login.html">Log in</a>
       <nav class="site-nav" aria-label="Main">
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Open menu">
@@ -31,6 +35,12 @@
     <p class="lead">Freshly baked to order. Choose a cake to customise it and place your order.</p>
     <p id="status">Loading menu…</p>
     <div id="menu" class="menu-grid"></div>
+
+    <section id="cupcakes-section" class="menu-section hidden" aria-labelledby="cupcakes-heading">
+      <h2 id="cupcakes-heading">Cupcakes</h2>
+      <p class="lead">Sold in boxes of 6 or 12.</p>
+      <div id="cupcakes" class="menu-grid"></div>
+    </section>
   </main>
 
   <p class="lead-note" id="footer"></p>
@@ -101,10 +111,23 @@
         ));
       }
 
-      for (const cake of menu.cakes) {
+      // "Design your own cake": pick sponge, flour, filling, topping and regular/eggless/vegan.
+      if (menu.customCake) {
+        const c = menu.customCake;
+        grid.before(el('div', { class: 'design-banner' },
+          el('div', { class: 'design-banner-text' },
+            el('h2', { text: '🎨 Design your own cake' }),
+            el('p', { text: 'Choose the sponge, flour (ragi, oat, almond and more), filling and topping. Make it eggless or 🌱 vegan.' }),
+            el('div', { class: 'price', text: `From ${money(c.base_price_cents)}` })),
+          el('a', { class: 'button', href: `/order.html?cake=${c.id}`, text: 'Start designing' }),
+        ));
+      }
+
+      // One card per cake or cupcake. Vegan ones get a "Vegan" badge.
+      const card = (cake, { emoji, button, heading = 'h2' }) => {
         const photo = el('div', { class: 'cake-photo' });
         if (cake.image_url) photo.append(el('img', { src: cake.image_url, alt: cake.name, loading: 'lazy' }));
-        else photo.textContent = '🎂';
+        else photo.textContent = emoji;
 
         // Short recipe, folded away until the customer opens it. One step per line.
         const recipe = cake.recipe
@@ -113,16 +136,26 @@
               el('p', { text: cake.recipe }))
           : null;
 
-        grid.append(el('article', { class: 'cake-card' },
+        return el('article', { class: 'cake-card' },
           photo,
           el('div', { class: 'cake-body' },
-            el('h2', { text: cake.name }),
+            cake.vegan ? el('span', { class: 'vegan-badge', text: '🌱 Vegan' }) : null,
+            el(heading, { text: cake.name }),
             el('p', { text: cake.description }),
             recipe,
             el('div', { class: 'price', text: `From ${money(cake.base_price_cents)}` }),
-            el('a', { class: 'button', href: `/order.html?cake=${cake.id}`, text: 'Order this cake' }),
+            el('a', { class: 'button', href: `/order.html?cake=${cake.id}`, text: button }),
           ),
-        ));
+        );
+      };
+
+      for (const cake of menu.cakes) grid.append(card(cake, { emoji: '🎂', button: 'Order this cake' }));
+
+      const cupcakes = menu.cupcakes ?? [];
+      if (cupcakes.length) {
+        document.getElementById('cupcakes').replaceChildren(
+          ...cupcakes.map((c) => card(c, { emoji: '🧁', button: 'Order cupcakes', heading: 'h3' })));
+        document.getElementById('cupcakes-section').classList.remove('hidden');
       }
       status.remove();
     } catch {

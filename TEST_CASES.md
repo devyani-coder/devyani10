@@ -341,10 +341,42 @@ Midnight Sparkle Cake, Red Velvet Heart, Strawberry Love Cake, Rose & Pistachio 
 | SPH-12 | No unlisted ingredients | Open `/specials.html` and compare each photo with its cake's description | No photo shows nuts, seeds or other ingredients/allergens the description doesn't mention (the Pumpkin Spice photo was replaced on 9 Dec 2026 for showing pecans and seeds) | |
 | DBL-01 | Two servers on one database | With `DB_FILE` set to a temp copy, start two servers on different ports (`PORT=3005`, `PORT=3006`) at the same moment | Both start; no "database is locked" error; `/admin/cakes` shows each cake once | |
 
+## Shop logo (every page, incl. admin)
+
+Each header shows the round cake badge `/images/logo-mark.png` (96×96 crop of the owner's `cake logo.jpeg`, shown at 40px, 34px under 480px) and "Cake Shop" in Playfair Display italic from Google Fonts (only the letters of "Cake Shop" are downloaded; Georgia is the fallback). The badge is also the browser tab icon. Automated checks: `test/logo.test.js` (LOGO-*).
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| LOGO-M-01 | Crisp on desktop | At 1280 px open `/`, `/specials.html` and `/admin` (log in); zoom to 200 % | Badge is a clean circle, not blurry or jagged; sits level with "Cake Shop"; "Shop" is rose, "Cake" dark | |
+| LOGO-M-02 | Crisp on a phone | At 375 px and 320 px (or a real phone) open `/` and `/order.html`, logged out and logged in | Badge slightly smaller, still sharp; logo, Log in / Log out and ☰ fit on one line; no sideways scrolling | |
+| LOGO-M-03 | Font loads | DevTools → Network, disable cache, reload `/` | One small request to `fonts.googleapis.com/css2…` and one font file from `fonts.gstatic.com`; "Cake Shop" shows in the italic serif (Playfair Display); no console errors | |
+| LOGO-M-04 | Fallback when Google Fonts is blocked | DevTools → Network → block `fonts.googleapis.com` and `fonts.gstatic.com` (or go offline after loading the page once with cache disabled), reload | Page loads without delay; "Cake Shop" shows in Georgia italic and still looks tidy; header height and layout unchanged | |
+| LOGO-M-05 | Tab icon | Open any page; look at the browser tab and a bookmark | The cake badge shows as the tab icon (not the default globe) | |
+| LOGO-M-06 | Screen reader | Use Narrator on the header logo | Read once as a link "Cake Shop" (the badge is not announced separately) | |
+
+## Cupcakes and "Design your own cake" (`/`, `/order.html`, `/admin/cakes`)
+
+Cupcakes are sold in boxes of 6 (price shown) or 12 (+₹400) and have no message. "Design your own cake" (from ₹700, 6") lets the customer choose recipe (regular, eggless +₹50, vegan +₹150), sponge, flour, filling and topping; a vegan cake can only have fillings and toppings marked 🌱. Automated checks: `test/design.test.js` and `test/design-pages.test.js` (DES-*, DORD-*, DAPI-*, DADM-*, DDB-*, DUI-*, DIDX-*, DCNF-*, DADMP-*).
+
+| ID | What to test | Steps | Expected result | Result |
+|---|---|---|---|---|
+| DES-M-01 | Menu sections | Open `/` at 1280 px | "🎨 Design your own cake" banner with "From ₹700" and "Start designing"; the six cakes; a "Cupcakes" heading with four cupcake cards (🧁 placeholder, "Order cupcakes"); only "Vegan Chocolate Cupcakes" has "🌱 Vegan" | Pass (caller, 9 Dec 2026) |
+| DES-M-02 | Designer shows and hides | Click "Start designing"; then pick "Classic Chocolate" in the Cake list; then pick the design item again | The designer appears with five groups (Recipe, Sponge, Flour, Filling, Topping), first choice of each ticked; it disappears for Classic Chocolate and comes back | |
+| DES-M-03 | Vegan rule | In the designer tick "Rainbow sprinkles" and "Cream cheese", then tick "Vegan (no eggs or dairy)" | Non-🌱 fillings and toppings turn grey and can't be clicked; Cream cheese becomes Strawberry compote, sprinkles become No topping; ticking Regular again enables all | Pass (caller, 9 Dec 2026) |
+| DES-M-04 | Live total matches the order | Vegan, Chocolate, Ragi, Strawberry compote, Fresh fruit, 8", pickup; place the order | Summary lists each choice; total ₹1,400 before and on the confirmation page; "Your design" row shows the five choices | Pass (caller, 9 Dec 2026) |
+| DES-M-05 | Cupcake boxes | Click "Order cupcakes" on Vegan Chocolate Cupcakes | The size row says "Box": "Box of 6" / "Box of 12 (+₹400)"; no "Message on the cake" field; total ₹550, then ₹950 for 12 | Pass (caller, 9 Dec 2026) |
+| DES-M-06 | Message dropped | On a cake type a message, switch to a cupcake, place the order | Confirmation shows Message "—" | |
+| DES-M-07 | Track and admin | Open the design order on `/track.html` and on `/admin` | Track shows "Your design"; admin shows "Design: …" under the cake and the box size label for cupcake orders | |
+| DES-M-08 | Owner adds cupcakes | On `/admin/cakes` add "Mango Cupcakes", Type "Cupcakes", tick Vegan | Listed with "🧁 Cupcakes" and "🌱 Vegan" badges; shows under Cupcakes on `/` with the badge | |
+| DES-M-09 | Type locked where it can't change | Edit "Design your own cake", then a Christmas special | The Type list is greyed out for both; saving keeps the design item custom and the special a cake | |
+| DES-M-10 | Phone width | At 375 px and 320 px open `/` and `/order.html?cake=20` | Banner, cupcake cards and the designer's radio groups fit without sideways scrolling | Pass at phone width (caller, 9 Dec 2026) |
+| DES-M-11 | Keyboard and screen reader | Tab through the designer; use arrow keys in each group; Narrator on a disabled choice | Each group is one tab stop, arrows move within it, disabled vegan-conflict choices are skipped and announced as unavailable | |
+| DES-M-12 | Old database upgrade | Copy a database from before this change to a temp folder, set `DB_FILE` to it and start the server | Starts cleanly; old orders unchanged; cupcakes and "Design your own cake" appear once; restarting adds nothing | |
+
 ## General
 
 | ID | What to test | Steps | Expected result | Result |
 |---|---|---|---|---|
 | G-01 | Data survives restart | Place an order, stop the server, `npm start` again | Order is still in `/admin` | |
 | G-02 | Browsers | Repeat O-01 in Chrome and Edge | Works the same | |
-| G-03 | Automated tests | Run `npm test` | All tests pass (2312 at the time of writing: 2310 pass, 2 todo for open bugs ACC-BUG-03 and DBL-BUG-03) | |
+| G-03 | Automated tests | Run `npm test` | All tests pass (2622 at the time of writing: 2619 pass, 3 todo for open bugs ACC-BUG-03, DBL-BUG-03 and DES-BUG-02) | |

@@ -146,7 +146,10 @@ describe('POL privacy, terms and refunds pages', () => {
     test(`POL-N-01 ${page}: no real-looking contact details (no email address, phone number or street address)`, () => {
       const text = mainText(page);
       assert.doesNotMatch(text, /@|\d{5,}|\+\d|\bwww\.|https?:/);
-      assert.doesNotMatch(html[page], /href="(mailto|tel|https?):/);
+      // The only off-site URLs allowed are the shared Google Fonts <link>s in <head> (logo font); its
+      // `wght@1,600` is not an email. Everything else, head or body, is still checked.
+      const withoutFontLinks = html[page].replace(/<link rel="(?:preconnect|stylesheet)" href="https:\/\/fonts\.(?:googleapis|gstatic)\.com[^"]*"(?: crossorigin)?>/g, '');
+      assert.doesNotMatch(withoutFontLinks, /href="(mailto|tel|https?):|[\w.+-]+@[\w-]+\.[\w.]+/);
     });
 
     test(`POL-N-02 ${page}: no scripts other than the shared header/footer ones, no innerHTML`, () => {

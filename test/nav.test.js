@@ -121,7 +121,9 @@ class FakeEl {
   }
 }
 
-/** Parses the simple, attribute-quoted markup of the page headers. */
+// Elements with no closing tag (e.g. the logo's <img> in the header).
+const VOID = new Set(['IMG', 'BR', 'HR', 'INPUT', 'META', 'LINK']);
+/** Parses the simple, attribute-quoted markup of the page headers. Void elements are added without being entered. */
 function parseInto(parent, markup, doc) {
   let cur = parent;
   for (const [, close, tag, attrs, text] of markup.matchAll(/<(\/?)([a-z0-9]+)([^>]*)>|([^<]+)/gi)) {
@@ -130,7 +132,7 @@ function parseInto(parent, markup, doc) {
     const node = new FakeEl(tag, doc);
     for (const [, k, v] of attrs.matchAll(/([a-z-]+)(?:="([^"]*)")?/gi)) node.setAttribute(k, v ?? '');
     cur.append(node);
-    cur = node;
+    if (!VOID.has(node.tagName)) cur = node;
   }
   assert.equal(cur, parent, 'unclosed tag in header');
 }

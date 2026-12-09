@@ -4,7 +4,7 @@ import { openDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { addDays } from '../src/orders.js';
 import { CAKE_LIMITS } from '../src/cakes.js';
-import { SIZES, MIN_LEAD_DAYS, ORDER_STATUSES, STARTER_CAKES, SPECIAL_CAKES, OCCASIONS, CURRENCY, LOCALE } from '../src/config.js';
+import { SIZES, MIN_LEAD_DAYS, ORDER_STATUSES, STARTER_CAKES, SPECIAL_CAKES, STARTER_CUPCAKES, CUSTOM_CAKE, OCCASIONS, CURRENCY, LOCALE } from '../src/config.js';
 
 const PASSWORD = 'test-secret';
 // Local-time constructor so localDate(now()) is '2026-06-15' in every timezone.
@@ -20,7 +20,8 @@ const RED_VELVET_ID = STARTER_CAKES.findIndex((c) => c.name === 'Red Velvet') + 
 const CHOCOLATE_ID = 1;
 
 // Every new database seeds the starter cakes, then the special-occasion cakes (ids continue).
-const SEEDED_CAKES = STARTER_CAKES.length + SPECIAL_CAKES.length;
+// Starter cakes, specials, cupcakes and the "Design your own cake" item.
+const SEEDED_CAKES = STARTER_CAKES.length + SPECIAL_CAKES.length + STARTER_CUPCAKES.length + 1;
 
 const MSG_NAME_TAKEN = 'Another cake already has this name.';
 
@@ -190,15 +191,18 @@ describe('admin cakes authentication', () => {
 });
 
 describe('GET /api/admin/cakes', () => {
-  test('lists every starter and special cake with available as a boolean, occasion and limits/currency/locale', async () => {
+  test('lists every starter, special, cupcake and the design-your-own item with available/vegan as booleans, occasion, category and limits/currency/locale', async () => {
     const res = await fetch(`${srv.base}/api/admin/cakes`, { headers: ADMIN_AUTH });
     assert.equal(res.status, 200);
     const body = await res.json();
+    const cupStart = STARTER_CAKES.length + SPECIAL_CAKES.length + 1;
     assert.deepEqual(
-      body.cakes.map((c) => [c.id, c.name, c.description, c.flavour, c.base_price_cents, c.available, c.order_count, c.occasion]),
+      body.cakes.map((c) => [c.id, c.name, c.description, c.flavour, c.base_price_cents, c.available, c.order_count, c.occasion, c.category, c.vegan]),
       [
-        ...STARTER_CAKES.map((c, i) => [i + 1, c.name, c.description, c.flavour, c.basePriceCents, true, 0, null]),
-        ...SPECIAL_CAKES.map((c, i) => [STARTER_CAKES.length + i + 1, c.name, c.description, c.flavour, c.basePriceCents, true, 0, c.occasion]),
+        ...STARTER_CAKES.map((c, i) => [i + 1, c.name, c.description, c.flavour, c.basePriceCents, true, 0, null, 'cake', false]),
+        ...SPECIAL_CAKES.map((c, i) => [STARTER_CAKES.length + i + 1, c.name, c.description, c.flavour, c.basePriceCents, true, 0, c.occasion, 'cake', false]),
+        ...STARTER_CUPCAKES.map((c, i) => [cupStart + i, c.name, c.description, c.flavour, c.basePriceCents, true, 0, null, 'cupcake', c.vegan]),
+        [SEEDED_CAKES, CUSTOM_CAKE.name, CUSTOM_CAKE.description, CUSTOM_CAKE.flavour, CUSTOM_CAKE.basePriceCents, true, 0, null, 'custom', false],
       ],
     );
     assert.deepEqual(body.occasions, OCCASIONS.map(({ key, name, emoji }) => ({ key, name, emoji })));

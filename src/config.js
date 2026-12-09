@@ -185,3 +185,89 @@ export const SHOP_INFO = {
     hours: '', // e.g. 'Tue–Sun, 10 am – 7 pm'
   },
 };
+
+// ---- Cupcakes (menu section "Cupcakes"; ordered by the box instead of by cake size) ----
+// A cupcake's price in the database is for the smallest box; bigger boxes add extraCents.
+export const CUPCAKE_SIZES = {
+  box6: { label: 'Box of 6', extraCents: 0 },
+  box12: { label: 'Box of 12', extraCents: 40000 }, // +₹400
+};
+// Every size key a saved order can have, for showing labels on order pages.
+export const ALL_SIZES = { ...SIZES, ...CUPCAKE_SIZES };
+
+// Seeded with the starter cakes (and added once to databases made before cupcakes existed).
+export const STARTER_CUPCAKES = [
+  { name: 'Vanilla Sprinkle Cupcakes', flavour: 'Vanilla', basePriceCents: 45000, vegan: false,
+    description: 'Fluffy vanilla cupcakes with vanilla buttercream and rainbow sprinkles.' },
+  { name: 'Chocolate Fudge Cupcakes', flavour: 'Chocolate', basePriceCents: 50000, vegan: false,
+    description: 'Rich chocolate cupcakes with a fudgy chocolate frosting.' },
+  { name: 'Red Velvet Cupcakes', flavour: 'Red velvet', basePriceCents: 55000, vegan: false,
+    description: 'Soft red velvet cupcakes topped with cream cheese frosting.' },
+  { name: 'Vegan Chocolate Cupcakes', flavour: 'Chocolate', basePriceCents: 55000, vegan: true,
+    description: 'Plant-based chocolate cupcakes with dark chocolate and coconut-cream frosting. No eggs or dairy.' },
+];
+
+// ---- Design your own cake ----
+// The "Design your own cake" item on the menu (price is for a 6" cake; the usual size extras apply).
+export const CUSTOM_CAKE = {
+  name: 'Design your own cake',
+  flavour: 'Your choice',
+  basePriceCents: 70000, // ₹700
+  description: 'Pick the sponge, flour, filling and topping, and choose regular, eggless or vegan.',
+};
+
+// Choices for a designed cake, in the order shown. extraCents is added to the price.
+// vegan: the choice can be part of a vegan cake (all flours are plant-based; fillings and toppings
+// with dairy, egg or sprinkles that may contain animal products are not).
+// note: allergen or other note shown with the choice.
+export const DESIGN_OPTIONS = {
+  diet: {
+    label: 'Recipe',
+    choices: [
+      { key: 'regular', label: 'Regular', extraCents: 0, vegan: false },
+      { key: 'eggless', label: 'Eggless', extraCents: 5000, vegan: false },
+      { key: 'vegan', label: 'Vegan (no eggs or dairy)', extraCents: 15000, vegan: true },
+    ],
+  },
+  sponge: {
+    label: 'Sponge',
+    choices: [
+      { key: 'vanilla', label: 'Vanilla', extraCents: 0, vegan: true },
+      { key: 'chocolate', label: 'Chocolate', extraCents: 0, vegan: true },
+      { key: 'red-velvet', label: 'Red velvet', extraCents: 5000, vegan: true },
+      { key: 'lemon', label: 'Lemon', extraCents: 0, vegan: true },
+      { key: 'coffee', label: 'Coffee', extraCents: 0, vegan: true },
+    ],
+  },
+  flour: {
+    label: 'Flour',
+    choices: [
+      { key: 'regular', label: 'Regular (refined wheat)', extraCents: 0, vegan: true },
+      { key: 'whole-wheat', label: 'Whole wheat', extraCents: 5000, vegan: true },
+      { key: 'ragi', label: 'Ragi (finger millet)', extraCents: 10000, vegan: true },
+      { key: 'oat', label: 'Oat flour', extraCents: 8000, vegan: true },
+      { key: 'almond', label: 'Almond flour', extraCents: 20000, vegan: true, note: 'contains nuts' },
+    ],
+  },
+  filling: {
+    label: 'Filling',
+    choices: [
+      { key: 'vanilla-buttercream', label: 'Vanilla buttercream', extraCents: 0, vegan: false },
+      { key: 'chocolate-ganache', label: 'Chocolate ganache', extraCents: 5000, vegan: false },
+      { key: 'cream-cheese', label: 'Cream cheese', extraCents: 8000, vegan: false },
+      { key: 'salted-caramel', label: 'Salted caramel', extraCents: 6000, vegan: false },
+      { key: 'strawberry-compote', label: 'Strawberry compote', extraCents: 5000, vegan: true },
+      { key: 'coconut-ganache', label: 'Dark chocolate & coconut cream', extraCents: 8000, vegan: true },
+    ],
+  },
+  topping: {
+    label: 'Topping',
+    choices: [
+      { key: 'none', label: 'No topping', extraCents: 0, vegan: true },
+      { key: 'fresh-fruit', label: 'Fresh fruit', extraCents: 10000, vegan: true },
+      { key: 'dark-chocolate', label: 'Dark chocolate shavings', extraCents: 6000, vegan: true },
+      { key: 'sprinkles', label: 'Rainbow sprinkles', extraCents: 3000, vegan: false },
+      { key: 'toasted-almonds', label: 'Toasted almonds', extraCents: 8000, vegan: true, note: 'contains nuts' },
+    ],
+  },
+};

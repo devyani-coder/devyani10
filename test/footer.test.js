@@ -78,6 +78,10 @@ class FakeEl {
   }
   replaceChildren(...nodes) { this.childNodes = []; this.append(...nodes); }
   hasClass(c) { return this.className.split(/\s+/).includes(c); }
+  // index.html shows its Cupcakes section with classList.remove('hidden') (2026-12-09).
+  get classList() {
+    return { remove: (c) => { this.className = this.className.split(/\s+/).filter((x) => x && x !== c).join(' '); } };
+  }
   /** All descendants matching pred, in document order. */
   findAll(pred) {
     const out = [];
@@ -92,7 +96,9 @@ const byId = (id) => (n) => n.id === id;
 const byClass = (c) => (n) => n.hasClass(c);
 
 const decode = (s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-/** Parses simple, attribute-quoted markup (no void elements) into parent. */
+// Elements with no closing tag (e.g. the logo's <img> in the header).
+const VOID = new Set(['IMG', 'BR', 'HR', 'INPUT', 'META', 'LINK']);
+/** Parses simple, attribute-quoted markup into parent. Void elements are added without being entered. */
 function parseInto(parent, markup) {
   let cur = parent;
   for (const [, close, tag, attrs, text] of markup.matchAll(/<(\/?)([a-z0-9]+)([^>]*)>|([^<]+)/gi)) {
@@ -101,7 +107,7 @@ function parseInto(parent, markup) {
     const node = new FakeEl(tag);
     for (const [, k, v] of attrs.matchAll(/([a-z-]+)(?:="([^"]*)")?/gi)) node.setAttribute(k, decode(v ?? ''));
     cur.append(node);
-    cur = node;
+    if (!VOID.has(node.tagName)) cur = node;
   }
   assert.equal(cur, parent, 'unclosed tag');
 }
